@@ -9,7 +9,7 @@ function formatTime(iso) {
 }
 
 export default function ClientConsultationPage() {
-  const { activeProject, files, conversations, setConversations, appendActivity } = useOutletContext();
+  const { isDevPreview, activeProject, files, conversations, setConversations, appendActivity } = useOutletContext();
   const notify = useNotification();
   const attachRef = useRef(null);
   const bottomRef = useRef(null);
@@ -29,6 +29,13 @@ export default function ClientConsultationPage() {
 
   const handleSend = (e) => {
     e.preventDefault();
+    if (!isDevPreview) {
+      notify.info(
+        'AI Consultation Coming Soon',
+        'The AI consultation service will be enabled in the next phase. You can upload project documents and images right now.'
+      );
+      return;
+    }
     const text = draft.trim();
     if (!text && !attachment) return;
 
@@ -108,9 +115,17 @@ export default function ClientConsultationPage() {
           </span>
         </div>
 
-        {/* Clear Phase 1 Notice */}
+        {/* Clear Status Notice */}
         <div className="border-b border-slate-100 bg-[#F8FAFC] px-5 py-2.5 text-xs text-[#64748B]">
-          <strong className="font-semibold text-[#172B4D]">Frontend UI Ready:</strong> Chat composition, attachments, and history layout are implemented. Live AI model responses are not connected in this frontend-only phase.
+          {isDevPreview ? (
+            <>
+              <strong className="font-semibold text-[#172B4D]">DEV Preview:</strong> Chat layout preview with local fixtures.
+            </>
+          ) : (
+            <>
+              <strong className="font-semibold text-[#172B4D]">Coming Soon:</strong> Live AI Requirements Consultation is not active yet. Upload your requirement documents and reference images under <strong>Documents &amp; Images</strong> in the meantime.
+            </>
+          )}
         </div>
 
         {/* Message Thread */}
@@ -206,9 +221,10 @@ export default function ClientConsultationPage() {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              disabled={!isDevPreview}
               onClick={() => attachRef.current?.click()}
-              title="Attach document or image"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 text-[#64748B] transition-colors hover:bg-[#F4F6F9] hover:text-[#172B4D]"
+              title={isDevPreview ? 'Attach document or image' : 'Use Documents & Images to upload files'}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 text-[#64748B] transition-colors hover:bg-[#F4F6F9] hover:text-[#172B4D] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Icon name="paperclip" className="h-4 w-4" />
             </button>
@@ -226,14 +242,18 @@ export default function ClientConsultationPage() {
             <input
               type="text"
               value={draft}
-              disabled={sending}
+              disabled={sending || !isDevPreview}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="Describe a business workflow, user role, or requirement..."
-              className="h-10 flex-1 rounded-lg border border-slate-300 px-3.5 text-sm text-[#172B4D] placeholder-[#94A3B8] outline-none focus:border-[#1E4F91] focus:ring-2 focus:ring-[#1E4F91]/15"
+              placeholder={
+                isDevPreview
+                  ? 'Describe a business workflow, user role, or requirement...'
+                  : 'AI Consultation is not enabled yet — coming in the next phase'
+              }
+              className="h-10 flex-1 rounded-lg border border-slate-300 px-3.5 text-sm text-[#172B4D] placeholder-[#94A3B8] outline-none focus:border-[#1E4F91] focus:ring-2 focus:ring-[#1E4F91]/15 disabled:bg-[#F8FAFC]"
             />
             <button
               type="submit"
-              disabled={sending || (!draft.trim() && !attachment)}
+              disabled={!isDevPreview || sending || (!draft.trim() && !attachment)}
               className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#1E4F91] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#163B70] disabled:cursor-not-allowed disabled:opacity-55"
             >
               <Icon name={sending ? 'loader' : 'send'} className={`h-3.5 w-3.5 ${sending ? 'animate-spin' : ''}`} />

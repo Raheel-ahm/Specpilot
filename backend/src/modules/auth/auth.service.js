@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 
 const SESSION_COOKIE = 'specpilot_session';
 const RESET_COOKIE = 'specpilot_reset';
+const CLIENT_RESET_COOKIE = 'specpilot_client_reset';
 const CSRF_COOKIE = 'specpilot_csrf';
 
 const OTP_EXPIRY_MS = 5 * 60 * 1000;
@@ -128,6 +129,55 @@ function clearResetSessionCookie(res) {
   });
 }
 
+function signClientResetSessionCookie(res, { resetId, userId, resetToken }) {
+  const signed = jwt.sign(
+    {
+      resetId: String(resetId),
+      userId: String(userId),
+      resetToken,
+      purpose: 'client_password_reset',
+    },
+    getJwtSecret(),
+    { expiresIn: '10m' }
+  );
+
+  res.cookie(CLIENT_RESET_COOKIE, signed, {
+    httpOnly: true,
+    secure: isProduction(),
+    sameSite: 'lax',
+    path: '/api/client/auth',
+    maxAge: RESET_SESSION_EXPIRY_MS,
+  });
+}
+
+function verifyClientResetSessionCookie(req) {
+  const raw = req.cookies?.[CLIENT_RESET_COOKIE];
+  if (!raw) return null;
+  try {
+    const decoded = jwt.verify(raw, getJwtSecret());
+    if (
+      decoded.purpose !== 'client_password_reset' ||
+      !decoded.resetId ||
+      !decoded.userId ||
+      !decoded.resetToken
+    ) {
+      return null;
+    }
+    return decoded;
+  } catch {
+    return null;
+  }
+}
+
+function clearClientResetSessionCookie(res) {
+  res.clearCookie(CLIENT_RESET_COOKIE, {
+    httpOnly: true,
+    secure: isProduction(),
+    sameSite: 'lax',
+    path: '/api/client/auth',
+  });
+}
+
 function generateSecureOtp() {
   return crypto.randomInt(100000, 1000000).toString();
 }
@@ -172,6 +222,7 @@ function maskEmail(email) {
 module.exports = {
   SESSION_COOKIE,
   RESET_COOKIE,
+  CLIENT_RESET_COOKIE,
   CSRF_COOKIE,
   OTP_EXPIRY_MS,
   OTP_MAX_ATTEMPTS,
@@ -185,6 +236,9 @@ module.exports = {
   signResetSessionCookie,
   verifyResetSessionCookie,
   clearResetSessionCookie,
+  signClientResetSessionCookie,
+  verifyClientResetSessionCookie,
+  clearClientResetSessionCookie,
   generateSecureOtp,
   generateResetToken,
   hashOtp,

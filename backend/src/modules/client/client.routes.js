@@ -1,11 +1,20 @@
-// Client Portal Routes — Invitation Activation, Client Sign In & Protected Workspace
+// Client Portal Routes — Invitation Activation, Client Auth, Password Recovery, Dashboard & Notifications
 const router = require('express').Router();
 const ctrl = require('./client.controller');
 const { protect, clientOnly } = require('../../middleware/auth');
-const { loginLimiter, registerLimiter, resetPasswordLimiter } = require('../../middleware/rateLimiters');
+const {
+  loginLimiter,
+  registerLimiter,
+  forgotPasswordLimiter,
+  verifyOtpLimiter,
+  resetPasswordLimiter,
+} = require('../../middleware/rateLimiters');
 const {
   clientLoginValidation,
   clientChangePasswordValidation,
+  forgotPasswordValidation,
+  verifyOtpValidation,
+  resetPasswordValidation,
   handleValidationErrors,
 } = require('./client.validation');
 
@@ -26,5 +35,44 @@ router.post(
   handleValidationErrors,
   ctrl.clientChangePassword
 );
+
+// Client OTP Password Recovery (Client accounts only)
+router.post(
+  '/auth/forgot-password',
+  forgotPasswordLimiter,
+  forgotPasswordValidation,
+  handleValidationErrors,
+  ctrl.clientForgotPassword
+);
+router.post(
+  '/auth/resend-otp',
+  forgotPasswordLimiter,
+  forgotPasswordValidation,
+  handleValidationErrors,
+  ctrl.clientResendOtp
+);
+router.post(
+  '/auth/verify-otp',
+  verifyOtpLimiter,
+  verifyOtpValidation,
+  handleValidationErrors,
+  ctrl.clientVerifyOtp
+);
+router.get('/auth/reset-session', ctrl.clientResetSessionStatus);
+router.post(
+  '/auth/reset-password',
+  resetPasswordLimiter,
+  resetPasswordValidation,
+  handleValidationErrors,
+  ctrl.clientResetPassword
+);
+
+// Client Project Summary (Project-Level Authorization Enforced)
+router.get('/projects/:projectId/summary', protect, clientOnly, ctrl.getClientProjectSummary);
+
+// Client Notifications (Real MongoDB Events)
+router.get('/notifications', protect, clientOnly, ctrl.listClientNotifications);
+router.patch('/notifications/read-all', protect, clientOnly, ctrl.markAllNotificationsRead);
+router.patch('/notifications/:notificationId/read', protect, clientOnly, ctrl.markNotificationRead);
 
 module.exports = router;

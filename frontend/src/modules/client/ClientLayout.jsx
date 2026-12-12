@@ -1,9 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Icon from '../../components/icons';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../components/NotificationProvider';
-import { fetchClientMe, logoutClient } from '../../services/clientApi';
+import {
+  fetchClientMe,
+  fetchClientNotifications,
+  fetchClientProjectSummary,
+  logoutClient,
+} from '../../services/clientApi';
+import { listProjectFiles } from '../../services/projectsApi';
 import {
   CLIENT_PREVIEW_ACTIVITY,
   CLIENT_PREVIEW_CONVERSATIONS,
@@ -56,6 +62,7 @@ export default function ClientLayout({ previewMode = false, authenticatedUser = 
   const [liveUser, setLiveUser] = useState(authenticatedUser);
   const [projects, setProjects] = useState(isDevPreview ? CLIENT_PREVIEW_PROJECTS : []);
   const [loadingWorkspace, setLoadingWorkspace] = useState(!isDevPreview);
+  const [loadingProjectFiles, setLoadingProjectFiles] = useState(false);
 
   const [activeProjectId, setActiveProjectId] = useState(
     isDevPreview ? CLIENT_PREVIEW_PROJECTS[0]?.projectId || '' : ''
@@ -67,28 +74,59 @@ export default function ClientLayout({ previewMode = false, authenticatedUser = 
   const [activity, setActivity] = useState(isDevPreview ? CLIENT_PREVIEW_ACTIVITY : []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const refreshNotifications = useCallback(async () => {
+    if (isDevPreview) return;
+    try {
+      const data = await fetchClientNotifications();
+      setNotifications(data.notifications || []);
+    } catch {
+      // Non-fatal
+    }
+  }, [isDevPreview]);
+
+  const refreshProjectData = useCallback(
+    async (targetProjectId) => {
+      if (isDevPreview || !targetProjectId) return;
+      setLoadingProjectFiles(true);
+      try {
+        const [summaryData, filesData] = await Promise.all([
+          fetchClientProjectSummary(targetProjectId),
+          listProjectFiles(targetProjectId),
+        ]);
+
+        if (summaryData?.project) {
+          setProjects((prev) =>
+            prev.map((p) => (p.projectId === targetProjectId ? summaryData.project : p))
+          );
+        }
+        setActivity(summaryData?.recentActivity || []);
+        setFiles(filesData?.files || []);
+      } catch {
+        // Handled cleanly; keep existing state if transient error occurs
+      } finally {
+        setLoadingProjectFiles(false);
+      }
+    },
+    [isDevPreview]
+  );
+
+  // Hydrate authenticated Client profile, assigned projects, and real notifications
   useEffect(() => {
     if (isDevPreview) return undefined;
     let active = true;
     (async () => {
       try {
-        const data = await fetchClientMe();
+        const [meData, notifData] = await Promise.all([
+          fetchClientMe(),
+          fetchClientNotifications().catch(() => ({ notifications: [] })),
+        ]);
         if (!active) return;
-        setLiveUser(data.user);
-        const list = data.projects || [];
+        setLiveUser(meData.user);
+        const list = meData.projects || [];
         setProjects(list);
+        setNotifications(notifData.notifications || []);
         if (list.length > 0) {
           setActiveProjectId((prev) => prev || list[0].projectId);
-        }
-        if (data.user?.recentActivity?.length) {
-          setActivity(
-            data.user.recentActivity.map((entry, idx) => ({
-              id: `audit_${idx}`,
-              title: entry.details || entry.action,
-              timestamp: entry.timestamp,
-              type: 'invitation',
-            }))
-          );
         }
       } catch {
         // Handled by ClientProtectedRoute on session expiry
@@ -101,6 +139,12 @@ export default function ClientLayout({ previewMode = false, authenticatedUser = 
     };
   }, [isDevPreview]);
 
+  // Whenever the selected authorized project changes in live mode, fetch real GridFS files & project activity
+  useEffect(() => {
+    if (isDevPreview || !activeProjectId) return;
+    refreshProjectData(activeProjectId);
+  }, [isDevPreview, activeProjectId, refreshProjectData]);
+
   const clientUser = isDevPreview ? CLIENT_PREVIEW_USER : liveUser || authenticatedUser;
 
   const activeProject = useMemo(
@@ -109,8 +153,8 @@ export default function ClientLayout({ previewMode = false, authenticatedUser = 
   );
 
   const projectFiles = useMemo(
-    () => files.filter((f) => f.projectId === activeProject?.projectId),
-    [files, activeProject]
+    () => (isDevPreview ? files.filter((f) => f.projectId === activeProject?.projectId) : files),
+    [isDevPreview, files, activeProject]
   );
 
   const projectRequirements = useMemo(
@@ -155,6 +199,9 @@ export default function ClientLayout({ previewMode = false, authenticatedUser = 
     files: projectFiles,
     allFiles: files,
     setFiles,
+    loadingProjectFiles,
+    refreshProjectData,
+    refreshNotifications,
     requirements: projectRequirements,
     conversations,
     setConversations,
@@ -170,7 +217,7 @@ export default function ClientLayout({ previewMode = false, authenticatedUser = 
       {isDevPreview && (
         <div className="z-50 flex flex-wrap items-center justify-between gap-2 border-b border-[#1E4F91]/30 bg-[#0F2A52] px-4 py-1.5 text-[11px] font-medium text-blue-100">
           <span>
-            DEV UI Preview &bull; Client Module Phase 1 (Isolated Frontend Fixtures &mdash; Backend APIs Pending Phase 2)
+            DEV UI Preview &bull; Client Portal Isolated Fixtures
           </span>
           <div className="flex items-center gap-3">
             <button

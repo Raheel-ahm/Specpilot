@@ -1,6 +1,10 @@
 const crypto = require('crypto');
 
-const INVITE_EXPIRY_HOURS = 72;
+const parsedInviteHours = Number(process.env.INVITE_EXPIRY_HOURS);
+const INVITE_EXPIRY_HOURS =
+  Number.isFinite(parsedInviteHours) && parsedInviteHours >= 1 && parsedInviteHours <= 720
+    ? Math.floor(parsedInviteHours)
+    : 72;
 const INVITE_EXPIRY_MS = INVITE_EXPIRY_HOURS * 60 * 60 * 1000;
 
 function getInviteHmacSecret() {

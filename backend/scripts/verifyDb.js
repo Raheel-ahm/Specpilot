@@ -7,13 +7,28 @@ const User = require('../src/models/User');
 const Project = require('../src/models/Project');
 const PasswordReset = require('../src/models/PasswordReset');
 const ProjectInvitation = require('../src/models/ProjectInvitation');
+const ProjectFile = require('../src/models/ProjectFile');
+const ClientNotification = require('../src/models/ClientNotification');
+const DocumentExtraction = require('../src/models/DocumentExtraction');
+const DocumentExtractionSection = require('../src/models/DocumentExtractionSection');
+const DocumentProcessingJob = require('../src/models/DocumentProcessingJob');
 
 async function verifyDatabase() {
   try {
     await connectDB();
 
     const pingResult = await mongoose.connection.db.admin().ping();
-    await Promise.all([User.init(), Project.init(), PasswordReset.init(), ProjectInvitation.init()]);
+    await Promise.all([
+      User.init(),
+      Project.init(),
+      PasswordReset.init(),
+      ProjectInvitation.init(),
+      ProjectFile.init(),
+      ClientNotification.init(),
+      DocumentExtraction.init(),
+      DocumentExtractionSection.init(),
+      DocumentProcessingJob.init(),
+    ]);
 
     const status = getDBStatus();
     const collections = await mongoose.connection.db.listCollections().toArray();
@@ -24,7 +39,9 @@ async function verifyDatabase() {
     console.log(`Host         : ${status.host}`);
     console.log(`Database     : ${status.dbName}`);
     console.log(`Admin Ping   : ${pingResult?.ok === 1 ? 'OK' : 'FAILED'}`);
-    console.log(`Models Ready : User (users), Project (projects)`);
+    console.log(
+      `Models Ready : User, Project, PasswordReset, ProjectInvitation, ProjectFile, ClientNotification, DocumentExtraction, DocumentExtractionSection, DocumentProcessingJob`
+    );
     console.log(
       `Collections  : ${collections.length ? collections.map((c) => c.name).join(', ') : '(created on first document insert)'}`
     );
