@@ -1,45 +1,134 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
-import AppLayout from './components/AppLayout';
-import ProjectLayout from './components/ProjectLayout';
-import ComingSoon from './components/ComingSoon';
+import Icon from './components/icons';
 import LoginPage from './modules/auth/LoginPage';
 import RegisterPage from './modules/auth/RegisterPage';
-import ProjectsPage from './modules/projects/ProjectsPage';
-import ConsultationPage from './modules/consultation/ConsultationPage';
-import AcquisitionPage from './modules/acquisition/AcquisitionPage';
-import NlpPage from './modules/nlp/NlpPage';
-import ReviewPage from './modules/review/ReviewPage';
+import ForgotPasswordPage from './modules/auth/ForgotPasswordPage';
+import VerifyOtpPage from './modules/auth/VerifyOtpPage';
+import ResetPasswordPage from './modules/auth/ResetPasswordPage';
+import LinkGooglePage from './modules/auth/LinkGooglePage';
+import ManagerDashboardPage from './modules/dashboard/ManagerDashboardPage';
+import ClientInvitePage from './modules/client/ClientInvitePage';
+import ClientLoginPage from './modules/client/ClientLoginPage';
+import ClientLayout from './modules/client/ClientLayout';
+import ClientOverviewPage from './modules/client/ClientOverviewPage';
+import ClientProjectDetailsPage from './modules/client/ClientProjectDetailsPage';
+import ClientDocumentsPage from './modules/client/ClientDocumentsPage';
+import ClientConsultationPage from './modules/client/ClientConsultationPage';
+import ClientRequirementsPage from './modules/client/ClientRequirementsPage';
+import ClientNotificationsPage from './modules/client/ClientNotificationsPage';
+import ClientSettingsPage from './modules/client/ClientSettingsPage';
 
-function Protected({ children }) {
-  const { user } = useAuth();
-  return user ? children : <Navigate to="/login" replace />;
+function SessionLoader() {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F4F6F9] text-[#64748B]">
+      <Icon name="loader" className="h-6 w-6 animate-spin text-[#1E4F91]" />
+      <p className="mt-3 text-sm font-medium">Loading SpecPilot...</p>
+    </div>
+  );
+}
+
+function ProtectedRoute({ role, children }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) return <SessionLoader />;
+  if (!user) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+  if (role && user.role !== role) {
+    return <Navigate to="/login" replace />;
+  }
+  return children;
+}
+
+function ClientProtectedRoute({ children }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) return <SessionLoader />;
+  if (!user || user.role !== 'client') {
+    return <Navigate to="/client/login" replace state={{ from: location.pathname }} />;
+  }
+  return children;
 }
 
 function GuestOnly({ children }) {
-  const { user } = useAuth();
-  return user ? <Navigate to="/projects" replace /> : children;
+  const { user, loading } = useAuth();
+  if (loading) return <SessionLoader />;
+  return user?.role === 'engineer' ? <Navigate to="/dashboard" replace /> : children;
+}
+
+function ClientGuestOnly({ children }) {
+  const { user, loading } = useAuth();
+  if (loading) return <SessionLoader />;
+  return user?.role === 'client' ? <Navigate to="/client/dashboard" replace /> : children;
+}
+
+function ClientWorkspaceRoutes() {
+  return (
+    <>
+      <Route index element={<Navigate to="overview" replace />} />
+      <Route path="overview" element={<ClientOverviewPage />} />
+      <Route path="project" element={<ClientProjectDetailsPage />} />
+      <Route path="documents" element={<ClientDocumentsPage />} />
+      <Route path="consultation" element={<ClientConsultationPage />} />
+      <Route path="requirements" element={<ClientRequirementsPage />} />
+      <Route path="notifications" element={<ClientNotificationsPage />} />
+      <Route path="settings" element={<ClientSettingsPage />} />
+    </>
+  );
 }
 
 export default function App() {
+  const { user } = useAuth();
+
   return (
     <Routes>
+      {/* Manager Portal Routes (Preserved) */}
       <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
       <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
+      <Route path="/forgot-password" element={<GuestOnly><ForgotPasswordPage /></GuestOnly>} />
+      <Route path="/verify-otp" element={<GuestOnly><VerifyOtpPage /></GuestOnly>} />
+      <Route path="/reset-password" element={<GuestOnly><ResetPasswordPage /></GuestOnly>} />
+      <Route path="/link-google" element={<GuestOnly><LinkGooglePage /></GuestOnly>} />
 
-      <Route element={<Protected><AppLayout /></Protected>}>
-        <Route path="/projects" element={<ProjectsPage />} />
-        <Route path="/projects/:projectId" element={<ProjectLayout />}>
-          <Route index element={<Navigate to="upload" replace />} />
-          <Route path="consultation" element={<ConsultationPage />} />
-          <Route path="upload" element={<AcquisitionPage />} />
-          <Route path="nlp" element={<NlpPage />} />
-          <Route path="review" element={<ReviewPage />} />
-          <Route path=":module" element={<ComingSoon />} />
-        </Route>
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute role="engineer">
+            <ManagerDashboardPage />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Production Client Portal Routes (Strict Client Authorization Required) */}
+      <Route path="/client/invite/:token" element={<ClientInvitePage />} />
+      <Route path="/client/login" element={<ClientGuestOnly><ClientLoginPage /></ClientGuestOnly>} />
+      <Route
+        path="/client/dashboard"
+        element={
+          <ClientProtectedRoute>
+            <ClientLayout authenticatedUser={user} />
+          </ClientProtectedRoute>
+        }
+      >
+        {ClientWorkspaceRoutes()}
       </Route>
 
-      <Route path="*" element={<Navigate to="/projects" replace />} />
+      {/* Development-Only Isolated UI Preview Routes (Excluded from Production Builds) */}
+      {import.meta.env.DEV && (
+        <>
+          <Route path="/dev/client-preview/invite" element={<ClientInvitePage previewMode />} />
+          <Route path="/dev/client-preview/login" element={<ClientLoginPage previewMode />} />
+          <Route path="/dev/client-preview/dashboard" element={<ClientLayout previewMode />}>
+            {ClientWorkspaceRoutes()}
+          </Route>
+        </>
+      )}
+
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
 }

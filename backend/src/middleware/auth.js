@@ -1,15 +1,133 @@
-const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+const User = require('../models/User');
+const {
+  SESSION_COOKIE,
+  RESET_COOKIE,
+  CSRF_COOKIE,
+  verifySessionToken,
+  clearSessionCookie,
+  setCsrfCookie,
+} = require('../modules/auth/auth.service');
 
-exports.protect = (req, res, next) => {
-  const token = req.headers.authorization?.split(' ')[1];
-  if (!token) return res.status(401).json({ message: 'Not authorized' });
+exports.ensureCsrfCookie = (req, res, next) => {
+  if (!req.cookies?.[CSRF_COOKIE]) {
+    setCsrfCookie(res);
+  }
+  next();
+};
+
+exports.verifyCsrf = (req, res, next) => {
+  const method = req.method.toUpperCase();
+  if (['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    return next();
+  }
+
+  const allowedOrigin = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+  const origin = req.headers.origin;
+  if (origin && origin.replace(/\/$/, '') !== allowedOrigin) {
+    return res.status(403).json({
+      success: false,
+      code: 'CSRF_ORIGIN_MISMATCH',
+      message: 'Request origin is not allowed.',
+    });
+  }
+
+  const hasAuthCookie = Boolean(
+    req.cookies?.[SESSION_COOKIE] ||
+      req.cookies?.[RESET_COOKIE] ||
+      req.cookies?.specpilot_google_link
+  );
+  if (!hasAuthCookie) {
+    return next();
+  }
+
+  const cookieToken = req.cookies?.[CSRF_COOKIE];
+  const headerToken = req.headers['x-csrf-token'];
+
+  if (!cookieToken || !headerToken || typeof headerToken !== 'string') {
+    return res.status(403).json({
+      success: false,
+      code: 'CSRF_TOKEN_MISSING',
+      message: 'Security token is missing. Please refresh the page and try again.',
+    });
+  }
+
+  const a = Buffer.from(cookieToken);
+  const b = Buffer.from(headerToken);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return res.status(403).json({
+      success: false,
+      code: 'CSRF_TOKEN_INVALID',
+      message: 'Security token verification failed. Please refresh the page and try again.',
+    });
+  }
+
+  return next();
+};
+
+exports.protect = async (req, res, next) => {
   try {
-    req.user = jwt.verify(token, process.env.JWT_SECRET);
-    next();
-  } catch {
-    res.status(401).json({ message: 'Invalid token' });
+    const token = req.cookies?.[SESSION_COOKIE];
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        code: 'UNAUTHORIZED',
+        message: 'Authentication required. Please sign in to continue.',
+      });
+    }
+
+    let decoded;
+    try {
+      decoded = verifySessionToken(token);
+    } catch (err) {
+      clearSessionCookie(res);
+      return res.status(401).json({
+        success: false,
+        code: err.name === 'TokenExpiredError' ? 'SESSION_EXPIRED' : 'INVALID_SESSION',
+        message:
+          err.name === 'TokenExpiredError'
+            ? 'Your session has expired. Please sign in again.'
+            : 'Invalid authentication session. Please sign in again.',
+      });
+    }
+
+    const user = await User.findById(decoded.userId);
+    if (!user) {
+      clearSessionCookie(res);
+      return res.status(401).json({
+        success: false,
+        code: 'USER_NOT_FOUND',
+        message: 'Your session is no longer valid. Please sign in again.',
+      });
+    }
+
+    if ((user.tokenVersion || 0) !== (decoded.tokenVersion || 0)) {
+      clearSessionCookie(res);
+      return res.status(401).json({
+        success: false,
+        code: 'SESSION_INVALIDATED',
+        message: 'Your session was invalidated after a security update. Please sign in again.',
+      });
+    }
+
+    req.user = user;
+    req.auth = decoded;
+    return next();
+  } catch (err) {
+    return next(err);
   }
 };
 
-exports.requireRole = (...roles) => (req, res, next) =>
-  roles.includes(req.user?.role) ? next() : res.status(403).json({ message: 'Forbidden' });
+exports.requireRole = (...roles) => (req, res, next) => {
+  if (!req.user || !roles.includes(req.user.role)) {
+    return res.status(403).json({
+      success: false,
+      code: 'FORBIDDEN',
+      message: 'You do not have permission to access this resource.',
+    });
+  }
+  return next();
+};
+
+exports.engineerOnly = exports.requireRole('engineer');
+exports.clientOnly = exports.requireRole('client');
