@@ -29,6 +29,23 @@ const jiraCredentialsSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const projectActivitySchema = new mongoose.Schema(
+  {
+    action: { type: String, required: true, trim: true },
+    message: { type: String, required: true, trim: true, maxlength: 300 },
+    category: {
+      type: String,
+      enum: ['project', 'invitation', 'files', 'requirements', 'consultation'],
+      default: 'project',
+    },
+    actorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    actorName: { type: String, trim: true, default: '' },
+    actorRole: { type: String, enum: ['engineer', 'client', 'system'], default: 'system' },
+    timestamp: { type: Date, default: Date.now },
+  },
+  { _id: true }
+);
+
 function generateProjectId() {
   const year = new Date().getFullYear();
   const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
@@ -68,6 +85,12 @@ const projectSchema = new mongoose.Schema(
       ref: 'User',
       default: null,
     },
+    clients: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      },
+    ],
     invitedClientEmail: {
       type: String,
       lowercase: true,
@@ -82,6 +105,10 @@ const projectSchema = new mongoose.Schema(
       },
       default: 'active',
     },
+    activityLog: {
+      type: [projectActivitySchema],
+      default: [],
+    },
     jiraCredentials: {
       type: jiraCredentialsSchema,
       default: () => ({}),
@@ -95,6 +122,7 @@ const projectSchema = new mongoose.Schema(
 
 projectSchema.index({ engineerId: 1, createdAt: -1 });
 projectSchema.index({ clientId: 1 });
+projectSchema.index({ clients: 1 });
 projectSchema.index({ invitedClientEmail: 1 });
 
 projectSchema.set('toJSON', {

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import Icon from '../../components/icons';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../components/NotificationProvider';
 import { normalizeApiError } from '../../api/client';
@@ -24,9 +23,6 @@ export default function ClientLoginPage({ previewMode = false }) {
   });
   const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
-  const [forgotOpen, setForgotOpen] = useState(false);
-  const [forgotEmail, setForgotEmail] = useState('');
-  const [forgotError, setForgotError] = useState('');
 
   const validate = () => {
     const errors = {};
@@ -48,7 +44,7 @@ export default function ClientLoginPage({ previewMode = false }) {
       setLoading(true);
       setTimeout(() => {
         setLoading(false);
-        notify.success('Client UI Preview Opened', 'Displaying isolated Phase 1 Client workspace preview.');
+        notify.success('Client UI Preview Opened', 'Displaying isolated Client workspace preview.');
         navigate('/dev/client-preview/dashboard');
       }, 350);
       return;
@@ -79,20 +75,14 @@ export default function ClientLoginPage({ previewMode = false }) {
     }
   };
 
-  const handleForgotSubmit = (e) => {
-    e.preventDefault();
-    const trimmed = forgotEmail.trim();
-    if (!trimmed || !EMAIL_REGEX.test(trimmed)) {
-      setForgotError('Please enter your invited Client email address.');
+  const handleForgotClick = () => {
+    if (isDevPreview) {
+      notify.info('Password Recovery', 'Client OTP password recovery is available at /client/forgot-password.');
       return;
     }
-    setForgotError('');
-    setForgotOpen(false);
-    setForgotEmail('');
-    notify.info(
-      'Contact Your Project Manager',
-      'Client password recovery via email OTP will be enabled next. Meanwhile, your Manager can assist with project access.'
-    );
+    navigate('/client/forgot-password', {
+      state: { email: form.email.trim() },
+    });
   };
 
   return (
@@ -160,11 +150,7 @@ export default function ClientLoginPage({ previewMode = false }) {
 
             <button
               type="button"
-              onClick={() => {
-                setForgotEmail(form.email.trim());
-                setForgotError('');
-                setForgotOpen(true);
-              }}
+              onClick={handleForgotClick}
               className="text-xs font-semibold text-[#1E4F91] transition-colors hover:text-[#163B70] hover:underline"
             >
               Forgot password?
@@ -178,69 +164,6 @@ export default function ClientLoginPage({ previewMode = false }) {
           </div>
         </form>
       </ClientAuthShell>
-
-      {forgotOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#172B4D]/45 p-4"
-          onClick={() => setForgotOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="client-forgot-title"
-            className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-              <h2 id="client-forgot-title" className="text-sm font-bold text-[#172B4D]">
-                Client Password Recovery
-              </h2>
-              <button
-                type="button"
-                onClick={() => setForgotOpen(false)}
-                aria-label="Close modal"
-                className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-[#172B4D]"
-              >
-                <Icon name="x" className="h-4 w-4" />
-              </button>
-            </div>
-            <form onSubmit={handleForgotSubmit} noValidate className="space-y-4 px-5 py-5">
-              <p className="text-xs leading-relaxed text-[#64748B]">
-                Enter the email address associated with your Client account.
-              </p>
-              <FormInput
-                id="client-forgot-email"
-                name="forgotEmail"
-                type="email"
-                label="Registered Client email"
-                icon="mail"
-                placeholder="client@company.com"
-                value={forgotEmail}
-                error={forgotError}
-                onChange={(e) => {
-                  setForgotEmail(e.target.value);
-                  if (forgotError) setForgotError('');
-                }}
-              />
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setForgotOpen(false)}
-                  className="h-9 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-[#64748B] hover:bg-[#F4F6F9]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="h-9 rounded-lg bg-[#1E4F91] px-4 text-xs font-semibold text-white hover:bg-[#163B70]"
-                >
-                  Submit
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

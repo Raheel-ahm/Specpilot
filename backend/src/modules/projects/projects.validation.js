@@ -32,10 +32,30 @@ const createProjectValidation = [
     .trim()
     .matches(EMAIL_REGEX)
     .withMessage('Please enter a valid client email address.')
-    .normalizeEmail({ gmail_remove_dots: false }),
+    .normalizeEmail({ gmail_remove_dots: false, gmail_remove_subaddress: false }),
+];
+
+const updateProjectValidation = [
+  body('name')
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ min: 2, max: 150 })
+    .withMessage('Project name must be between 2 and 150 characters.'),
+  body('description')
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ min: 5, max: 1000 })
+    .withMessage('Project description must be between 5 and 1000 characters.'),
+  body('status')
+    .optional()
+    .isIn(['active', 'completed'])
+    .withMessage('Project status must be either active or completed.'),
 ];
 
 module.exports = {
   createProjectValidation,
+  updateProjectValidation,
   handleValidationErrors,
 };

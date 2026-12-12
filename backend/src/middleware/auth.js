@@ -3,6 +3,7 @@ const User = require('../models/User');
 const {
   SESSION_COOKIE,
   RESET_COOKIE,
+  CLIENT_RESET_COOKIE,
   CSRF_COOKIE,
   verifySessionToken,
   clearSessionCookie,
@@ -35,6 +36,7 @@ exports.verifyCsrf = (req, res, next) => {
   const hasAuthCookie = Boolean(
     req.cookies?.[SESSION_COOKIE] ||
       req.cookies?.[RESET_COOKIE] ||
+      req.cookies?.[CLIENT_RESET_COOKIE] ||
       req.cookies?.specpilot_google_link
   );
   if (!hasAuthCookie) {

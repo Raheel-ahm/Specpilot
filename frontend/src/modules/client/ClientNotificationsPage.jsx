@@ -2,12 +2,18 @@ import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import Icon from '../../components/icons';
 import { useNotification } from '../../components/NotificationProvider';
+import { normalizeApiError } from '../../api/client';
+import {
+  markAllClientNotificationsRead,
+  markClientNotificationRead,
+} from '../../services/clientApi';
 
 const CATEGORY_META = {
   invitation: { label: 'Invitation', icon: 'mail' },
   requirements: { label: 'Requirements', icon: 'file' },
   consultation: { label: 'Consultation', icon: 'chat' },
   files: { label: 'Files', icon: 'upload' },
+  project: { label: 'Project', icon: 'briefcase' },
 };
 
 function formatDate(iso) {
@@ -21,7 +27,7 @@ function formatDate(iso) {
 }
 
 export default function ClientNotificationsPage() {
-  const { notifications, setNotifications } = useOutletContext();
+  const { isDevPreview, notifications, setNotifications } = useOutletContext();
   const notify = useNotification();
   const [filter, setFilter] = useState('all');
 
@@ -33,13 +39,28 @@ export default function ClientNotificationsPage() {
     return n.category === filter;
   });
 
-  const markAsRead = (id) => {
+  const markAsRead = async (id) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    if (!isDevPreview) {
+      try {
+        await markClientNotificationRead(id);
+      } catch (err) {
+        notify.error('Update Failed', normalizeApiError(err).message);
+      }
+    }
   };
 
-  const markAllRead = () => {
+  const markAllRead = async () => {
     if (unreadCount === 0) return;
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    if (!isDevPreview) {
+      try {
+        await markAllClientNotificationsRead();
+      } catch (err) {
+        notify.error('Update Failed', normalizeApiError(err).message);
+        return;
+      }
+    }
     notify.success('Notifications Updated', 'All notifications have been marked as read.');
   };
 

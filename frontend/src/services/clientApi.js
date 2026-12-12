@@ -37,3 +37,55 @@ export async function changeClientPassword({ currentPassword, newPassword, confi
   });
   return data;
 }
+
+// --- Client OTP Password Recovery ---
+
+export async function clientForgotPassword(email) {
+  const { data } = await api.post('/client/auth/forgot-password', { email });
+  return data;
+}
+
+export async function clientResendOtp(email) {
+  const { data } = await api.post('/client/auth/resend-otp', { email });
+  return data;
+}
+
+export async function clientVerifyOtp({ email, otp }) {
+  const { data } = await api.post('/client/auth/verify-otp', { email, otp });
+  return data;
+}
+
+export async function checkClientResetSession() {
+  const { data } = await api.get('/client/auth/reset-session');
+  return data;
+}
+
+export async function clientResetPassword({ newPassword, confirmPassword }) {
+  const { data } = await api.post('/client/auth/reset-password', {
+    newPassword,
+    confirmPassword,
+  });
+  return data;
+}
+
+// --- Client Project Summary & Notifications ---
+
+export async function fetchClientProjectSummary(projectId) {
+  const { data } = await api.get(`/client/projects/${encodeURIComponent(projectId)}/summary`);
+  return data;
+}
+
+export async function fetchClientNotifications() {
+  const { data } = await api.get('/client/notifications');
+  return data;
+}
+
+export async function markClientNotificationRead(notificationId) {
+  const { data } = await api.patch(`/client/notifications/${encodeURIComponent(notificationId)}/read`);
+  return data;
+}
+
+export async function markAllClientNotificationsRead() {
+  const { data } = await api.patch('/client/notifications/read-all');
+  return data;
+}

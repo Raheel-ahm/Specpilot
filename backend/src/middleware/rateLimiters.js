@@ -51,3 +51,9 @@ exports.googleAuthLimiter = createLimiter({
   max: 30,
   message: 'Too many Google sign-in attempts. Please wait a few minutes before trying again.',
 });
+
+exports.uploadLimiter = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  message: 'Too many file upload requests. Please wait a few minutes before uploading more files.',
+});

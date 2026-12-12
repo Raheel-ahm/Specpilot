@@ -10,6 +10,9 @@ import LinkGooglePage from './modules/auth/LinkGooglePage';
 import ManagerDashboardPage from './modules/dashboard/ManagerDashboardPage';
 import ClientInvitePage from './modules/client/ClientInvitePage';
 import ClientLoginPage from './modules/client/ClientLoginPage';
+import ClientForgotPasswordPage from './modules/client/ClientForgotPasswordPage';
+import ClientVerifyOtpPage from './modules/client/ClientVerifyOtpPage';
+import ClientResetPasswordPage from './modules/client/ClientResetPasswordPage';
 import ClientLayout from './modules/client/ClientLayout';
 import ClientOverviewPage from './modules/client/ClientOverviewPage';
 import ClientProjectDetailsPage from './modules/client/ClientProjectDetailsPage';
@@ -105,6 +108,9 @@ export default function App() {
       {/* Production Client Portal Routes (Strict Client Authorization Required) */}
       <Route path="/client/invite/:token" element={<ClientInvitePage />} />
       <Route path="/client/login" element={<ClientGuestOnly><ClientLoginPage /></ClientGuestOnly>} />
+      <Route path="/client/forgot-password" element={<ClientGuestOnly><ClientForgotPasswordPage /></ClientGuestOnly>} />
+      <Route path="/client/verify-otp" element={<ClientGuestOnly><ClientVerifyOtpPage /></ClientGuestOnly>} />
+      <Route path="/client/reset-password" element={<ClientGuestOnly><ClientResetPasswordPage /></ClientGuestOnly>} />
       <Route
         path="/client/dashboard"
         element={

@@ -47,11 +47,25 @@ const projectInvitationSchema = new mongoose.Schema(
       default: 'pending',
       index: true,
     },
+    emailDeliveryStatus: {
+      type: String,
+      enum: ['pending', 'sent', 'failed'],
+      default: 'pending',
+    },
+    emailDeliveryError: {
+      type: String,
+      default: '',
+      maxlength: 250,
+    },
     expiresAt: {
       type: Date,
       required: true,
     },
     acceptedAt: {
+      type: Date,
+      default: null,
+    },
+    revokedAt: {
       type: Date,
       default: null,
     },

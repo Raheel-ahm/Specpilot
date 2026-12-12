@@ -32,6 +32,8 @@ export default function ClientInvitePage({ previewMode = false }) {
   const isDevPreview = previewMode && import.meta.env.DEV;
   const [viewState, setViewState] = useState(isDevPreview ? 'valid' : 'loading');
   const [invitation, setInvitation] = useState(isDevPreview ? CLIENT_PREVIEW_INVITATION : null);
+  const [authenticatedAsInvitedClient, setAuthenticatedAsInvitedClient] = useState(false);
+  const [existingPassword, setExistingPassword] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const [form, setForm] = useState({ password: '', confirmPassword: '' });
   const [fieldErrors, setFieldErrors] = useState({});
@@ -47,6 +49,7 @@ export default function ClientInvitePage({ previewMode = false }) {
         const data = await getClientInvitation(token || '');
         if (!active) return;
         setInvitation(data.invitation);
+        setAuthenticatedAsInvitedClient(Boolean(data.authenticatedAsInvitedClient));
         setViewState(data.state || 'valid');
       } catch (err) {
         if (!active) return;
@@ -121,7 +124,9 @@ export default function ClientInvitePage({ previewMode = false }) {
     }
   };
 
-  const handleAcceptExisting = async () => {
+  const handleAcceptExisting = async (e) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+
     if (isDevPreview) {
       setSubmitting(true);
       setTimeout(() => {
@@ -135,14 +140,28 @@ export default function ClientInvitePage({ previewMode = false }) {
       return;
     }
 
+    if (!authenticatedAsInvitedClient && !existingPassword) {
+      setFieldErrors({ password: 'Enter your existing Client password to verify your identity.' });
+      return;
+    }
+
     setSubmitting(true);
+    setFieldErrors({});
     try {
-      const data = await activateClientInvitation(token, {});
+      const payload = authenticatedAsInvitedClient ? {} : { password: existingPassword };
+      const data = await activateClientInvitation(token, payload);
       notify.success('Project Access Added', data.message);
-      navigate(clientLoginPath, { state: { email: data.clientEmail || activeInvitation.clientEmail } });
+      if (authenticatedAsInvitedClient) {
+        navigate('/client/dashboard/overview', { replace: true });
+      } else {
+        navigate(clientLoginPath, { state: { email: data.clientEmail || activeInvitation.clientEmail } });
+      }
     } catch (err) {
       const normalized = normalizeApiError(err);
       notify.error('Could Not Accept Invitation', normalized.message);
+      if (normalized.field) {
+        setFieldErrors((prev) => ({ ...prev, [normalized.field]: normalized.message }));
+      }
       if (normalized.code === 'INVITATION_EXPIRED') setViewState('expired');
       else if (normalized.code === 'INVITATION_ALREADY_ACCEPTED') setViewState('already_accepted');
     } finally {
@@ -317,22 +336,41 @@ export default function ClientInvitePage({ previewMode = false }) {
             </Link>
           }
         >
-          <div className="space-y-4">
+          <form onSubmit={handleAcceptExisting} noValidate className="space-y-4">
             <ProjectAssignmentCard invitation={activeInvitation} />
 
             <div className="rounded-lg border border-blue-200 bg-blue-50/70 px-3.5 py-3 text-xs leading-relaxed text-[#163B70]">
-              An active SpecPilot Client account already exists for <strong>{activeInvitation.clientEmail}</strong>. You do not need to create a new password — accept this invitation and sign in with your existing credentials.
+              An active SpecPilot Client account already exists for <strong>{activeInvitation.clientEmail}</strong>.{' '}
+              {authenticatedAsInvitedClient
+                ? 'Your current Client session is verified. Confirm below to add this project to your workspace.'
+                : 'Enter your existing Client password to verify your identity and link this project to your account.'}
             </div>
 
+            {!authenticatedAsInvitedClient && (
+              <PasswordInput
+                id="existing-client-password"
+                name="password"
+                label="Existing Client password"
+                placeholder="Enter your existing Client password"
+                autoComplete="current-password"
+                value={existingPassword}
+                disabled={submitting}
+                error={fieldErrors.password}
+                onChange={(e) => {
+                  setExistingPassword(e.target.value);
+                  if (fieldErrors.password) setFieldErrors((fe) => ({ ...fe, password: '' }));
+                }}
+              />
+            )}
+
             <PrimaryButton
-              type="button"
+              type="submit"
               loading={submitting}
-              loadingText="Accepting project invitation..."
-              onClick={handleAcceptExisting}
+              loadingText="Verifying & accepting invitation..."
             >
-              Accept Invitation &amp; Sign In
+              {authenticatedAsInvitedClient ? 'Accept Invitation & Open Workspace' : 'Verify & Accept Invitation'}
             </PrimaryButton>
-          </div>
+          </form>
         </ClientAuthShell>
       )}
 

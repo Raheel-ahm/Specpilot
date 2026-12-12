@@ -24,6 +24,9 @@ api.interceptors.request.use((config) => {
   if (csrfToken) {
     config.headers['X-CSRF-Token'] = csrfToken;
   }
+  if (config.data instanceof FormData) {
+    delete config.headers['Content-Type'];
+  }
   return config;
 });
 

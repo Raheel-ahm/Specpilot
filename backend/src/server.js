@@ -2,6 +2,7 @@ require('dotenv').config();
 const http = require('http');
 const app = require('./app');
 const { connectDB, disconnectDB } = require('./config/db');
+const { recoverInterruptedJobs } = require('./services/documentProcessingService');
 const initSocket = require('./socket');
 
 const PORT = process.env.PORT || 5000;
@@ -11,6 +12,7 @@ initSocket(server);
 async function startServer() {
   try {
     await connectDB();
+    await recoverInterruptedJobs();
   } catch (err) {
     console.error(`[Startup] MongoDB connection failed: ${err.message}`);
     console.warn(

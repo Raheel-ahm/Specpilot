@@ -97,7 +97,7 @@ const registerValidation = [
     .withMessage('Email address is required.')
     .matches(EMAIL_REGEX)
     .withMessage('Please enter a valid email address.')
-    .normalizeEmail({ gmail_remove_dots: false }),
+    .normalizeEmail({ gmail_remove_dots: false, gmail_remove_subaddress: false }),
   passwordValidator('password'),
   confirmPasswordValidator('password', 'confirmPassword'),
 ];
@@ -113,7 +113,7 @@ const loginValidation = [
     .withMessage('Email address is required.')
     .matches(EMAIL_REGEX)
     .withMessage('Please enter a valid email address.')
-    .normalizeEmail({ gmail_remove_dots: false }),
+    .normalizeEmail({ gmail_remove_dots: false, gmail_remove_subaddress: false }),
   body('password')
     .exists({ checkNull: true })
     .withMessage('Password is required.')
@@ -141,7 +141,7 @@ const forgotPasswordValidation = [
     .withMessage('Email address is required.')
     .matches(EMAIL_REGEX)
     .withMessage('Please enter a valid email address.')
-    .normalizeEmail({ gmail_remove_dots: false }),
+    .normalizeEmail({ gmail_remove_dots: false, gmail_remove_subaddress: false }),
 ];
 
 const verifyOtpValidation = [
@@ -154,7 +154,7 @@ const verifyOtpValidation = [
     .withMessage('Email address is required.')
     .matches(EMAIL_REGEX)
     .withMessage('Please enter a valid email address.')
-    .normalizeEmail({ gmail_remove_dots: false }),
+    .normalizeEmail({ gmail_remove_dots: false, gmail_remove_subaddress: false }),
   body('otp')
     .exists({ checkNull: true })
     .withMessage('Verification code is required.')
