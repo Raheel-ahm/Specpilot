@@ -1,41 +1,251 @@
+import { Link } from 'react-router-dom';
 import Icon from '../../components/icons';
 
-export default function AuthShell({ title, subtitle, children, footer }) {
+function RequirementsIllustration() {
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="hidden flex-col justify-between bg-slate-900 p-10 text-white lg:flex">
-        <div className="flex items-center gap-2">
-          <span className="rounded-md bg-white p-1.5 text-slate-900">
-            <Icon name="logo" className="h-4 w-4" />
-          </span>
-          <span className="font-semibold tracking-tight">SpecPilot</span>
+    <svg
+      viewBox="0 0 340 210"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className="mx-auto w-full max-w-[300px]"
+      aria-hidden="true"
+    >
+      {/* Subtle connector arrow from workflow node card to SRS document */}
+      <path
+        d="M92 104V72C92 67.5817 95.5817 64 100 64H116"
+        stroke="rgba(255,255,255,0.65)"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M111 59L117 64L111 69"
+        stroke="rgba(255,255,255,0.65)"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* Left Workflow / Requirement Graph Card */}
+      <rect
+        x="22"
+        y="96"
+        width="82"
+        height="72"
+        rx="10"
+        fill="rgba(255,255,255,0.08)"
+        stroke="rgba(255,255,255,0.75)"
+        strokeWidth="2"
+      />
+      <line x1="63" y1="120" x2="46" y2="146" stroke="rgba(255,255,255,0.85)" strokeWidth="2" />
+      <line x1="63" y1="120" x2="80" y2="146" stroke="rgba(255,255,255,0.85)" strokeWidth="2" />
+      <line x1="46" y1="146" x2="80" y2="146" stroke="rgba(255,255,255,0.65)" strokeWidth="1.75" />
+      <circle cx="63" cy="118" r="5.5" fill="#FFFFFF" />
+      <circle cx="46" cy="146" r="5" fill="#FFFFFF" />
+      <circle cx="80" cy="146" r="5" fill="#FFFFFF" />
+
+      {/* Center White SRS Document */}
+      <path
+        d="M126 30C126 24.4772 130.477 20 136 20H194L222 48V154C222 159.523 217.523 164 212 164H136C130.477 164 126 159.523 126 154V30Z"
+        fill="#FFFFFF"
+      />
+      {/* Folded Document Corner */}
+      <path d="M194 20V42C194 45.3137 196.686 48 200 48H222L194 20Z" fill="#BFDBFE" />
+      {/* SRS Title inside Document */}
+      <text
+        x="141"
+        y="62"
+        fill="#1E4F91"
+        fontFamily="Inter, sans-serif"
+        fontWeight="700"
+        fontSize="22"
+        letterSpacing="0.5"
+      >
+        SRS
+      </text>
+      {/* Document requirement lines */}
+      <rect x="141" y="78" width="58" height="6" rx="3" fill="#93C5FD" />
+      <rect x="141" y="94" width="64" height="6" rx="3" fill="#BFDBFE" />
+      <rect x="141" y="110" width="52" height="6" rx="3" fill="#BFDBFE" />
+      <rect x="141" y="126" width="44" height="6" rx="3" fill="#DBEAFE" />
+
+      {/* Upper-Right Code / Specification Card */}
+      <rect
+        x="234"
+        y="46"
+        width="72"
+        height="58"
+        rx="10"
+        fill="rgba(255,255,255,0.08)"
+        stroke="rgba(255,255,255,0.75)"
+        strokeWidth="2"
+      />
+      <path
+        d="M258 68L250 75L258 82"
+        stroke="#FFFFFF"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M282 68L290 75L282 82"
+        stroke="#FFFFFF"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M273 65L267 85"
+        stroke="rgba(255,255,255,0.85)"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+
+      {/* Lower-Right Validation / Checklist Window Card */}
+      <rect
+        x="194"
+        y="114"
+        width="124"
+        height="76"
+        rx="10"
+        fill="#163B70"
+        stroke="rgba(255,255,255,0.85)"
+        strokeWidth="2"
+      />
+      {/* Window Header Bar */}
+      <line x1="195" y1="132" x2="317" y2="132" stroke="rgba(255,255,255,0.35)" strokeWidth="1.5" />
+      <circle cx="207" cy="123" r="2.5" fill="rgba(255,255,255,0.85)" />
+      <circle cx="216" cy="123" r="2.5" fill="rgba(255,255,255,0.6)" />
+      <circle cx="225" cy="123" r="2.5" fill="rgba(255,255,255,0.4)" />
+
+      {/* Check Item 1 */}
+      <path
+        d="M208 149L212 153L220 144"
+        stroke="#FFFFFF"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect x="229" y="146" width="74" height="6" rx="3" fill="rgba(255,255,255,0.85)" />
+
+      {/* Check Item 2 */}
+      <path
+        d="M208 169L212 173L220 164"
+        stroke="#93C5FD"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect x="229" y="166" width="56" height="6" rx="3" fill="rgba(255,255,255,0.55)" />
+    </svg>
+  );
+}
+
+export default function AuthShell({
+  title,
+  subtitle,
+  activeTab = null,
+  children,
+  footer,
+}) {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F4F6F9] px-4 py-6 sm:px-6 sm:py-10">
+      <div className="grid w-full max-w-[940px] overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_12px_36px_rgba(23,43,77,0.08)] lg:grid-cols-12">
+        {/* Left Enterprise Brand Panel */}
+        <div className="relative flex flex-col justify-between overflow-hidden bg-[#1E4F91] px-8 py-9 text-white lg:col-span-5 lg:px-9 lg:py-11">
+          {/* Subtle bottom waves matching reference */}
+          <svg
+            viewBox="0 0 400 120"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute bottom-0 left-0 h-24 w-full"
+            aria-hidden="true"
+          >
+            <path
+              d="M0 45 C 110 10, 220 95, 400 50 L 400 120 L 0 120 Z"
+              fill="#3478C5"
+              fillOpacity="0.32"
+            />
+            <path
+              d="M0 78 C 140 35, 260 112, 400 68 L 400 120 L 0 120 Z"
+              fill="#163B70"
+              fillOpacity="0.78"
+            />
+          </svg>
+
+          {/* Brand Header */}
+          <div className="relative z-10 text-center">
+            <div className="inline-flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15 ring-1 ring-white/25">
+                <Icon name="logo" className="h-5 w-5 text-white" strokeWidth={2} />
+              </span>
+              <span className="text-xl font-bold tracking-tight text-white">SpecPilot</span>
+            </div>
+
+            <h2 className="mt-7 text-2xl font-bold tracking-tight text-white sm:text-[26px]">
+              Welcome to SpecPilot
+            </h2>
+            <p className="mx-auto mt-2.5 max-w-[270px] text-sm leading-relaxed text-blue-100">
+              AI-Driven Software Requirements Management Platform
+            </p>
+          </div>
+
+          {/* Minimal Requirements Engineering Illustration */}
+          <div className="relative z-10 my-7 hidden lg:block">
+            <RequirementsIllustration />
+          </div>
+
+          {/* Concise Footer Metadata */}
+          <div className="relative z-10 hidden text-center lg:block">
+            <p className="text-xs font-medium text-blue-100/80">
+              Manager Portal &bull; IEEE 830 Requirements Engineering
+            </p>
+          </div>
         </div>
-        <div>
-          <p className="max-w-md text-2xl font-medium leading-snug">
-            From a raw client idea to a validated, IEEE 830 compliant requirements set.
-          </p>
-          <ul className="mt-8 space-y-3 text-sm text-slate-300">
-            {[
-              ['chat', 'AI assisted client consultation'],
-              ['upload', 'Requirements from PDF, DOCX, TXT and images'],
-              ['cpu', 'NLP checks for vague and duplicate statements'],
-              ['review', 'Side by side review before approval'],
-            ].map(([icon, text]) => (
-              <li key={text} className="flex items-center gap-3">
-                <Icon name={icon} className="h-4 w-4 text-slate-400" />
-                {text}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="text-xs text-slate-500">COMSATS University Islamabad, Final Year Project</p>
-      </div>
-      <div className="flex items-center justify-center bg-white px-6 py-12">
-        <div className="w-full max-w-sm">
-          <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
-          <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
-          <div className="mt-8">{children}</div>
-          <div className="mt-6 text-center text-sm text-slate-500">{footer}</div>
+
+        {/* Right Clean White Form Panel */}
+        <div className="flex flex-col justify-center bg-white px-6 py-8 sm:px-10 sm:py-10 lg:col-span-7">
+          <div className="mx-auto w-full max-w-[400px]">
+            {activeTab && (
+              <div
+                className="mb-7 grid grid-cols-2 border-b border-slate-200"
+                role="tablist"
+                aria-label="Authentication mode"
+              >
+                <Link
+                  to="/login"
+                  role="tab"
+                  aria-selected={activeTab === 'login'}
+                  className={`-mb-px border-b-2 pb-3 text-center text-sm font-semibold transition-colors ${
+                    activeTab === 'login'
+                      ? 'border-[#1E4F91] text-[#1E4F91]'
+                      : 'border-transparent text-[#64748B] hover:text-[#172B4D]'
+                  }`}
+                >
+                  Sign In
+                </Link>
+                <Link
+                  to="/register"
+                  role="tab"
+                  aria-selected={activeTab === 'register'}
+                  className={`-mb-px border-b-2 pb-3 text-center text-sm font-semibold transition-colors ${
+                    activeTab === 'register'
+                      ? 'border-[#1E4F91] text-[#1E4F91]'
+                      : 'border-transparent text-[#64748B] hover:text-[#172B4D]'
+                  }`}
+                >
+                  Sign Up
+                </Link>
+              </div>
+            )}
+
+            <div className="mb-6">
+              <h1 className="text-[22px] font-bold tracking-tight text-[#172B4D]">{title}</h1>
+              {subtitle && <p className="mt-1.5 text-sm leading-relaxed text-[#64748B]">{subtitle}</p>}
+            </div>
+
+            <div>{children}</div>
+
+            {footer && <div className="mt-6 text-center text-sm text-[#64748B]">{footer}</div>}
+          </div>
         </div>
       </div>
     </div>

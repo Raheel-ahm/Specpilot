@@ -1,39 +1,67 @@
-import { createContext, useContext, useState } from 'react';
-import * as store from '../services/store';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import * as authApi from '../services/authApi';
 
 const AuthContext = createContext(null);
-const SESSION = 'specpilot.session';
-
-function readSession() {
-  try {
-    return JSON.parse(localStorage.getItem(SESSION));
-  } catch {
-    return null;
-  }
-}
 
 export function AuthProvider({ children }) {
-  const [session, setSession] = useState(readSession);
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  const persist = (s) => {
-    localStorage.setItem(SESSION, JSON.stringify(s));
-    localStorage.setItem('token', s.token);
-    setSession(s);
-  };
+  const refreshUser = useCallback(async () => {
+    try {
+      const data = await authApi.fetchSessionUser();
+      setUser(data.user || null);
+      return data.user || null;
+    } catch {
+      setUser(null);
+      return null;
+    }
+  }, []);
 
-  const value = {
-    user: session?.user || null,
-    token: session?.token || null,
-    login: async (email, password) => persist(await store.login(email, password)),
-    register: async (data) => persist(await store.register(data)),
-    logout: () => {
-      localStorage.removeItem(SESSION);
-      localStorage.removeItem('token');
-      setSession(null);
-    },
-  };
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const data = await authApi.fetchSessionUser();
+        if (active) setUser(data.user || null);
+      } catch {
+        if (active) setUser(null);
+        // Ensure CSRF cookie is initialized for guest forms
+        authApi.ensureCsrfToken().catch(() => {});
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  const login = useCallback(async ({ email, password, rememberMe = false }) => {
+    const data = await authApi.loginManager({ email, password, rememberMe });
+    setUser(data.user);
+    return data;
+  }, []);
+
+  const register = useCallback(async ({ name, email, password, confirmPassword }) => {
+    const data = await authApi.registerManager({ name, email, password, confirmPassword });
+    setUser(data.user);
+    return data;
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logoutManager();
+    } finally {
+      setUser(null);
+    }
+  }, []);
+
+  return (
+    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshUser }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export const useAuth = () => useContext(AuthContext);

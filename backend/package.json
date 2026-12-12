@@ -5,25 +5,33 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js"
+    "dev": "nodemon src/server.js",
+    "db:verify": "node scripts/verifyDb.js",
+    "smtp:verify": "node scripts/verifySmtp.js"
   },
   "dependencies": {
-    "express": "^4.21.0",
-    "mongoose": "^8.7.0",
-    "socket.io": "^4.8.0",
-    "jsonwebtoken": "^9.0.2",
-    "bcryptjs": "^2.4.3",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "multer": "^1.4.5-lts.1",
-    "multer-gridfs-storage": "^5.0.2",
     "axios": "^1.7.7",
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "docx": "^8.5.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "express-rate-limit": "^8.7.6",
+    "express-validator": "^7.2.0",
+    "google-auth-library": "^11.4.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mammoth": "^1.8.0",
+    "mongoose": "^8.7.0",
+    "morgan": "^1.10.0",
+    "multer": "^1.4.5-lts.1",
     "nodemailer": "^6.9.15",
     "pdf-parse": "^1.1.1",
-    "mammoth": "^1.8.0",
-    "tesseract.js": "^5.1.1",
     "pdfkit": "^0.15.0",
-    "docx": "^8.5.0"
+    "socket.io": "^4.8.0",
+    "tesseract.js": "^5.1.1",
+    "winston": "^3.15.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.7"
