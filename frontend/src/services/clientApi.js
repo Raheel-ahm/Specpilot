@@ -75,6 +75,11 @@ export async function fetchClientProjectSummary(projectId) {
   return data;
 }
 
+export async function fetchClientSharedRequirements(projectId) {
+  const { data } = await api.get(`/client/projects/${encodeURIComponent(projectId)}/requirements`);
+  return data;
+}
+
 export async function fetchClientNotifications() {
   const { data } = await api.get('/client/notifications');
   return data;

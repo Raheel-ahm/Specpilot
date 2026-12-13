@@ -143,7 +143,7 @@ export function NotificationProvider({ children }) {
       {children}
       <div
         aria-label="Notifications"
-        className="pointer-events-none fixed left-4 right-4 top-4 z-50 flex flex-col gap-2.5 sm:left-auto sm:right-5 sm:top-5 sm:w-[344px]"
+        className="pointer-events-none fixed bottom-4 left-4 right-4 z-50 flex flex-col gap-2.5 sm:bottom-auto sm:left-auto sm:right-5 sm:top-[76px] sm:w-[344px]"
       >
         {toasts.map((toast) => (
           <ToastItem key={toast.id} toast={toast} onRemove={remove} />

@@ -124,7 +124,7 @@ export default function ClientOverviewPage() {
                     />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-[#172B4D]">{item.title}</p>
+                    <p className="break-words text-xs font-semibold text-[#172B4D]">{item.title}</p>
                     <p className="mt-0.5 text-[11px] text-[#64748B]">{formatDate(item.timestamp)}</p>
                   </div>
                 </li>
@@ -151,7 +151,7 @@ export default function ClientOverviewPage() {
                 </span>
                 <div>
                   <p className="text-xs font-bold text-[#172B4D]">Upload Documents &amp; Images</p>
-                  <p className="text-[11px] text-[#64748B]">PDF, DOCX, TXT, sketches, or screenshots</p>
+                  <p className="text-[11px] text-[#64748B]">PDF, DOCX, Excel, TXT/CSV, or requirement images</p>
                 </div>
               </div>
               <Icon name="chevronRight" className="h-4 w-4 text-slate-400" />

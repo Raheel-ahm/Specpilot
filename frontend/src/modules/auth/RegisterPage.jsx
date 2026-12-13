@@ -121,6 +121,7 @@ export default function RegisterPage() {
   return (
     <AuthShell
       activeTab="register"
+      scrollableRight
       title="Create Manager Account"
       subtitle="Set up your SpecPilot workspace to manage projects and requirements."
       footer={
@@ -132,7 +133,7 @@ export default function RegisterPage() {
         </>
       }
     >
-      <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
+      <form onSubmit={handleSubmit} noValidate className="space-y-3">
 
         <FormInput
           id="register-name"

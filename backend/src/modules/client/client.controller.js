@@ -3,6 +3,7 @@ const User = require('../../models/User');
 const Project = require('../../models/Project');
 const ProjectInvitation = require('../../models/ProjectInvitation');
 const ProjectFile = require('../../models/ProjectFile');
+const RequirementCandidate = require('../../models/RequirementCandidate');
 const PasswordReset = require('../../models/PasswordReset');
 const ClientNotification = require('../../models/ClientNotification');
 const { sendPasswordResetOtp } = require('../../services/emailService');
@@ -65,7 +66,36 @@ function formatClientUser(user) {
   };
 }
 
-function formatClientProject(project, fileStats = null) {
+const CLIENT_VISIBLE_ACTIVITY_ACTIONS = new Set([
+  'project_created',
+  'project_updated',
+  'client_account_activated',
+  'client_project_joined',
+  'files_uploaded',
+  'file_deleted',
+  'document_processed',
+  'document_needs_review',
+  'document_processing_failed',
+  'requirement_shared',
+  'requirement_unshared',
+]);
+
+function filterClientVisibleActivity(activityLog = [], limit = 15) {
+  return (activityLog || [])
+    .filter((entry) => CLIENT_VISIBLE_ACTIVITY_ACTIONS.has(entry?.action))
+    .slice(0, limit)
+    .map((entry) => ({
+      id: entry._id ? entry._id.toString() : `act_${entry.timestamp}`,
+      action: entry.action,
+      title: entry.message,
+      category: entry.category || 'project',
+      type: entry.category || 'project',
+      actorName: entry.actorName || '',
+      timestamp: entry.timestamp,
+    }));
+}
+
+function formatClientProject(project, fileStats = null, sharedRequirementsCount = 0) {
   const stats = fileStats || { total: 0, documents: 0, images: 0 };
   return {
     id: project._id.toString(),
@@ -77,7 +107,7 @@ function formatClientProject(project, fileStats = null) {
     documentsCount: stats.documents,
     imagesCount: stats.images,
     filesCount: stats.total,
-    sharedRequirementsCount: 0,
+    sharedRequirementsCount: Number(sharedRequirementsCount) || 0,
     createdAt: project.createdAt,
     updatedAt: project.updatedAt,
     manager: project.engineerId
@@ -103,16 +133,29 @@ async function getClientProjectsWithStats(clientUserId) {
 
   const projectObjectIds = projects.map((p) => p._id);
   const statsMap = new Map();
+  const sharedReqMap = new Map();
 
   if (projectObjectIds.length > 0) {
-    const agg = await ProjectFile.aggregate([
-      { $match: { project: { $in: projectObjectIds } } },
-      {
-        $group: {
-          _id: { project: '$project', category: '$category' },
-          count: { $sum: 1 },
+    const [agg, reqAgg] = await Promise.all([
+      ProjectFile.aggregate([
+        { $match: { project: { $in: projectObjectIds } } },
+        {
+          $group: {
+            _id: { project: '$project', category: '$category' },
+            count: { $sum: 1 },
+          },
         },
-      },
+      ]),
+      RequirementCandidate.aggregate([
+        {
+          $match: {
+            project: { $in: projectObjectIds },
+            sharedWithClient: true,
+            reviewStatus: { $in: ['Accepted', 'Edited'] },
+          },
+        },
+        { $group: { _id: '$project', count: { $sum: 1 } } },
+      ]),
     ]);
     for (const row of agg) {
       const key = row._id.project.toString();
@@ -122,9 +165,18 @@ async function getClientProjectsWithStats(clientUserId) {
       cur.total = cur.documents + cur.images;
       statsMap.set(key, cur);
     }
+    for (const row of reqAgg) {
+      sharedReqMap.set(row._id.toString(), row.count);
+    }
   }
 
-  return projects.map((proj) => formatClientProject(proj, statsMap.get(proj._id.toString()) || null));
+  return projects.map((proj) =>
+    formatClientProject(
+      proj,
+      statsMap.get(proj._id.toString()) || null,
+      sharedReqMap.get(proj._id.toString()) || 0
+    )
+  );
 }
 
 async function getAuthenticatedClientFromCookie(req) {
@@ -562,27 +614,28 @@ exports.getClientProjectSummary = async (req, res, next) => {
       });
     }
 
-    const [documentsCount, imagesCount] = await Promise.all([
+    const [documentsCount, imagesCount, sharedRequirementsCount] = await Promise.all([
       ProjectFile.countDocuments({ project: project._id, category: 'document' }),
       ProjectFile.countDocuments({ project: project._id, category: 'image' }),
+      RequirementCandidate.countDocuments({
+        project: project._id,
+        sharedWithClient: true,
+        reviewStatus: { $in: ['Accepted', 'Edited'] },
+      }),
     ]);
 
     return res.status(200).json({
       success: true,
-      project: formatClientProject(project, {
-        documents: documentsCount,
-        images: imagesCount,
-        total: documentsCount + imagesCount,
-      }),
-      recentActivity: (project.activityLog || []).slice(0, 15).map((entry) => ({
-        id: entry._id ? entry._id.toString() : `act_${entry.timestamp}`,
-        action: entry.action,
-        title: entry.message,
-        category: entry.category || 'project',
-        type: entry.category || 'project',
-        actorName: entry.actorName || '',
-        timestamp: entry.timestamp,
-      })),
+      project: formatClientProject(
+        project,
+        {
+          documents: documentsCount,
+          images: imagesCount,
+          total: documentsCount + imagesCount,
+        },
+        sharedRequirementsCount
+      ),
+      recentActivity: filterClientVisibleActivity(project.activityLog, 15),
     });
   } catch (err) {
     return next(err);
@@ -1139,6 +1192,66 @@ exports.markAllNotificationsRead = async (req, res, next) => {
       success: true,
       updatedCount: result.modifiedCount || 0,
       message: 'All notifications have been marked as read.',
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+// GET /api/client/projects/:projectId/requirements — Read-only Manager-shared requirements ONLY
+exports.listClientSharedRequirements = async (req, res, next) => {
+  try {
+    const code = String(req.params.projectId || '').trim().toUpperCase();
+    const project = await Project.findOne({ projectId: code });
+
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        code: 'PROJECT_NOT_FOUND',
+        message: 'Project not found.',
+      });
+    }
+
+    if (!isUserAuthorizedForProject(project, req.user)) {
+      return res.status(403).json({
+        success: false,
+        code: 'PROJECT_ACCESS_DENIED',
+        message: 'You do not have permission to access requirements for this project.',
+      });
+    }
+
+    // Strictly return ONLY explicitly Manager-shared Approved (Accepted/Edited) requirements
+    const docs = await RequirementCandidate.find({
+      project: project._id,
+      sharedWithClient: true,
+      reviewStatus: { $in: ['Accepted', 'Edited'] },
+    })
+      .select('candidateId projectId originalSentence editedSentence category reviewStatus sourceDocumentName sourceRef sharedAt updatedAt')
+      .sort({ candidateId: 1 })
+      .lean();
+
+    const requirements = docs.map((d) => {
+      const description = d.editedSentence || d.originalSentence;
+      const title =
+        description.length > 72 ? `${description.slice(0, 69).trim()}...` : description;
+      return {
+        id: d.candidateId,
+        projectId: d.projectId,
+        title,
+        description,
+        category: d.category || 'Functional',
+        status: d.reviewStatus === 'Edited' ? 'Updated' : 'Approved',
+        sourceDocument: d.sourceDocumentName || '',
+        sourceRef: d.sourceRef || '',
+        sharedAt: d.sharedAt || d.updatedAt,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      projectId: project.projectId,
+      count: requirements.length,
+      requirements,
     });
   } catch (err) {
     return next(err);

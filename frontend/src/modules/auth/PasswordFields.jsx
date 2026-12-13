@@ -158,10 +158,10 @@ export function PasswordStrengthChecklist({ password, showInvalid = false }) {
   const currentStyle = status.strength ? strengthStyles[status.strength] : null;
 
   return (
-    <div className="mt-2.5 rounded-lg border border-slate-200 bg-[#F8FAFC] p-3">
+    <div className="mt-2 rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2.5">
       {/* Strength Indicator */}
-      <div className="mb-2.5">
-        <div className="mb-1 flex items-center justify-between text-xs">
+      <div className="mb-2">
+        <div className="mb-1 flex items-center justify-between text-[11px]">
           <span className="font-medium text-[#64748B]">Password strength</span>
           <span
             data-testid="password-strength-label"
@@ -179,15 +179,17 @@ export function PasswordStrengthChecklist({ password, showInvalid = false }) {
         </div>
       </div>
 
-      {/* Five Mandatory Requirements */}
-      <ul className="space-y-1.5" aria-label="Password requirements">
+      {/* Five Mandatory Requirements (Compact Grid) */}
+      <ul className="grid gap-x-3 gap-y-1 sm:grid-cols-2" aria-label="Password requirements">
         {REQUIREMENT_ITEMS.map(({ key, label }) => {
           const met = status[key];
           const isError = !met && showInvalid;
           return (
             <li
               key={key}
-              className={`flex items-center gap-2 text-xs transition-colors ${
+              className={`flex items-start gap-1.5 text-[11px] leading-snug transition-colors ${
+                key === 'special' ? 'sm:col-span-2' : ''
+              } ${
                 met
                   ? 'font-medium text-emerald-700'
                   : isError
@@ -196,11 +198,11 @@ export function PasswordStrengthChecklist({ password, showInvalid = false }) {
               }`}
             >
               {met ? (
-                <Icon name="checkCircle" className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <Icon name="checkCircle" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
               ) : isError ? (
-                <Icon name="alert" className="h-3.5 w-3.5 shrink-0 text-red-500" />
+                <Icon name="alert" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" />
               ) : (
-                <Icon name="circle" className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <Icon name="circle" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
               )}
               <span>{label}</span>
             </li>
@@ -209,7 +211,7 @@ export function PasswordStrengthChecklist({ password, showInvalid = false }) {
       </ul>
 
       {!status.maxBytes && (
-        <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-red-600" role="alert">
+        <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-red-600" role="alert">
           <Icon name="alert" className="h-3.5 w-3.5 shrink-0" />
           <span>Password exceeds the 72-byte security limit ({status.byteLength} bytes).</span>
         </p>

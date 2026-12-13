@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Icon from '../../components/icons';
+import LogoutConfirmModal from '../../components/LogoutConfirmModal';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../components/NotificationProvider';
+import { normalizeApiError } from '../../api/client';
+import { ensureCsrfToken } from '../../services/authApi';
 import {
   fetchClientMe,
   fetchClientNotifications,
   fetchClientProjectSummary,
+  fetchClientSharedRequirements,
   logoutClient,
 } from '../../services/clientApi';
 import { listProjectFiles } from '../../services/projectsApi';
@@ -68,11 +72,14 @@ export default function ClientLayout({ previewMode = false, authenticatedUser = 
     isDevPreview ? CLIENT_PREVIEW_PROJECTS[0]?.projectId || '' : ''
   );
   const [files, setFiles] = useState(isDevPreview ? CLIENT_PREVIEW_FILES : []);
-  const [requirements] = useState(isDevPreview ? CLIENT_PREVIEW_REQUIREMENTS : []);
+  const [requirements, setRequirements] = useState(isDevPreview ? CLIENT_PREVIEW_REQUIREMENTS : []);
   const [conversations, setConversations] = useState(isDevPreview ? CLIENT_PREVIEW_CONVERSATIONS : []);
   const [notifications, setNotifications] = useState(isDevPreview ? CLIENT_PREVIEW_NOTIFICATIONS : []);
   const [activity, setActivity] = useState(isDevPreview ? CLIENT_PREVIEW_ACTIVITY : []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const refreshNotifications = useCallback(async () => {
     if (isDevPreview) return;
@@ -89,9 +96,10 @@ export default function ClientLayout({ previewMode = false, authenticatedUser = 
       if (isDevPreview || !targetProjectId) return;
       setLoadingProjectFiles(true);
       try {
-        const [summaryData, filesData] = await Promise.all([
+        const [summaryData, filesData, sharedReqData] = await Promise.all([
           fetchClientProjectSummary(targetProjectId),
           listProjectFiles(targetProjectId),
+          fetchClientSharedRequirements(targetProjectId).catch(() => ({ requirements: [] })),
         ]);
 
         if (summaryData?.project) {
@@ -101,6 +109,7 @@ export default function ClientLayout({ previewMode = false, authenticatedUser = 
         }
         setActivity(summaryData?.recentActivity || []);
         setFiles(filesData?.files || []);
+        setRequirements(sharedReqData?.requirements || []);
       } catch {
         // Handled cleanly; keep existing state if transient error occurs
       } finally {
@@ -158,8 +167,8 @@ export default function ClientLayout({ previewMode = false, authenticatedUser = 
   );
 
   const projectRequirements = useMemo(
-    () => requirements.filter((r) => r.projectId === activeProject?.projectId),
-    [requirements, activeProject]
+    () => (isDevPreview ? requirements.filter((r) => r.projectId === activeProject?.projectId) : requirements),
+    [isDevPreview, requirements, activeProject]
   );
 
   const unreadCount = useMemo(
@@ -177,18 +186,57 @@ export default function ClientLayout({ previewMode = false, authenticatedUser = 
     ]);
   };
 
-  const handleLogout = async () => {
-    if (!isDevPreview) {
+  const openLogoutConfirm = () => {
+    if (loggingOut) return;
+    setLogoutError('');
+    setMobileMenuOpen(false);
+    setLogoutModalOpen(true);
+  };
+
+  const closeLogoutConfirm = () => {
+    if (loggingOut) return;
+    setLogoutModalOpen(false);
+    setLogoutError('');
+  };
+
+  const handleConfirmLogout = async () => {
+    if (loggingOut) return;
+    if (isDevPreview) {
+      setLogoutModalOpen(false);
+      notify.success('Signed Out', 'You have been signed out securely.');
+      navigate('/dev/client-preview/login', { replace: true });
+      return;
+    }
+
+    setLoggingOut(true);
+    setLogoutError('');
+    try {
       try {
         await logoutClient();
-      } catch {
-        // Always clear session state cleanly
+      } catch (err) {
+        const status = err?.response?.status;
+        const code = err?.response?.data?.code;
+        if (status === 403 && (code === 'CSRF_TOKEN_MISSING' || code === 'CSRF_TOKEN_INVALID')) {
+          await ensureCsrfToken();
+          await logoutClient();
+        } else if (status !== 401) {
+          throw err;
+        }
       }
       await refreshUser();
+      setLogoutModalOpen(false);
+      notify.success('Signed Out', 'You have been signed out securely.');
+      navigate('/client/login', { replace: true });
+    } catch (err) {
+      const msg = normalizeApiError(err).message || 'Unable to sign out right now. Please try again.';
+      setLogoutError(msg);
+      notify.error('Sign Out Failed', msg);
+    } finally {
+      setLoggingOut(false);
     }
-    notify.success('Signed Out', 'You have been signed out securely.');
-    navigate(isDevPreview ? '/dev/client-preview/login' : '/client/login', { replace: true });
   };
+
+  const handleLogout = openLogoutConfirm;
 
   const outletContext = {
     isDevPreview,
@@ -213,7 +261,7 @@ export default function ClientLayout({ previewMode = false, authenticatedUser = 
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F4F6F9] text-[#172B4D]">
+    <div className="flex min-h-screen flex-col overflow-x-hidden bg-[#F4F6F9] text-[#172B4D]">
       {isDevPreview && (
         <div className="z-50 flex flex-wrap items-center justify-between gap-2 border-b border-[#1E4F91]/30 bg-[#0F2A52] px-4 py-1.5 text-[11px] font-medium text-blue-100">
           <span>
@@ -412,6 +460,15 @@ export default function ClientLayout({ previewMode = false, authenticatedUser = 
           </main>
         </div>
       </div>
+
+      <LogoutConfirmModal
+        open={logoutModalOpen}
+        loading={loggingOut}
+        error={logoutError}
+        portalLabel="Client Portal"
+        onCancel={closeLogoutConfirm}
+        onConfirm={handleConfirmLogout}
+      />
     </div>
   );
 }

@@ -22,7 +22,7 @@ const {
 } = require('../../services/documentProcessingService');
 const {
   createClientNotification,
-  appendProjectActivity,
+  pushProjectActivity,
   getProjectAuthorizedClientIds,
   isUserAuthorizedForProject,
 } = require('../../services/notificationService');
@@ -307,13 +307,12 @@ exports.uploadProjectFiles = async (req, res, next) => {
         ? savedDocs[0].originalName
         : `${savedDocs.length} files (${savedDocs.map((d) => d.originalName).slice(0, 2).join(', ')}${savedDocs.length > 2 ? ', ...' : ''})`;
 
-    appendProjectActivity(req.project, {
+    await pushProjectActivity(req.project._id, {
       action: 'files_uploaded',
       message: `${req.user.name} uploaded ${summaryNames} (queued for text extraction)`,
       category: 'files',
       actor: req.user,
     });
-    await req.project.save();
 
     const clientIds = getProjectAuthorizedClientIds(req.project);
     await Promise.all(
@@ -694,16 +693,15 @@ exports.deleteProjectFile = async (req, res, next) => {
     }
 
     await deleteGridFSFile(fileDoc.gridFsFileId);
-    await cleanupDocumentProcessingData(fileDoc._id);
+    await cleanupDocumentProcessingData(fileDoc._id, req.project._id);
     await ProjectFile.deleteOne({ _id: fileDoc._id });
 
-    appendProjectActivity(req.project, {
+    await pushProjectActivity(req.project._id, {
       action: 'file_deleted',
       message: `${req.user.name} deleted ${fileDoc.originalName}`,
       category: 'files',
       actor: req.user,
     });
-    await req.project.save();
 
     const clientIds = getProjectAuthorizedClientIds(req.project);
     await Promise.all(

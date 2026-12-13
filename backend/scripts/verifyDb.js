@@ -12,6 +12,8 @@ const ClientNotification = require('../src/models/ClientNotification');
 const DocumentExtraction = require('../src/models/DocumentExtraction');
 const DocumentExtractionSection = require('../src/models/DocumentExtractionSection');
 const DocumentProcessingJob = require('../src/models/DocumentProcessingJob');
+const RequirementCandidate = require('../src/models/RequirementCandidate');
+const NlpProcessingJob = require('../src/models/NlpProcessingJob');
 
 async function verifyDatabase() {
   try {
@@ -28,6 +30,8 @@ async function verifyDatabase() {
       DocumentExtraction.init(),
       DocumentExtractionSection.init(),
       DocumentProcessingJob.init(),
+      RequirementCandidate.init(),
+      NlpProcessingJob.init(),
     ]);
 
     const status = getDBStatus();
@@ -40,7 +44,7 @@ async function verifyDatabase() {
     console.log(`Database     : ${status.dbName}`);
     console.log(`Admin Ping   : ${pingResult?.ok === 1 ? 'OK' : 'FAILED'}`);
     console.log(
-      `Models Ready : User, Project, PasswordReset, ProjectInvitation, ProjectFile, ClientNotification, DocumentExtraction, DocumentExtractionSection, DocumentProcessingJob`
+      `Models Ready : User, Project, PasswordReset, ProjectInvitation, ProjectFile, ClientNotification, DocumentExtraction, DocumentExtractionSection, DocumentProcessingJob, RequirementCandidate, NlpProcessingJob`
     );
     console.log(
       `Collections  : ${collections.length ? collections.map((c) => c.name).join(', ') : '(created on first document insert)'}`

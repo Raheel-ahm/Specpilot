@@ -376,6 +376,7 @@ export default function ClientInvitePage({ previewMode = false }) {
 
       {viewState === 'valid' && (
         <ClientAuthShell
+          scrollableRight
           title="Activate Your Client Account"
           subtitle={`${activeInvitation.managerName} has invited you to collaborate on a SpecPilot project.`}
           badge="Client Invitation"

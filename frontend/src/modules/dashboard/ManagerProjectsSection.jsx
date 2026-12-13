@@ -69,7 +69,7 @@ function formatSize(bytes = 0) {
   return `${(bytes / 1048576).toFixed(2)} MB`;
 }
 
-export default function ManagerProjectsSection() {
+export default function ManagerProjectsSection({ onOpenRequirements } = {}) {
   const notify = useNotification();
   const [projects, setProjects] = useState([]);
   const [loadingList, setLoadingList] = useState(true);
@@ -108,6 +108,19 @@ export default function ManagerProjectsSection() {
       urls.forEach((u) => URL.revokeObjectURL(u));
     };
   }, []);
+
+  useEffect(() => {
+    if (!previewImage && !extractionModal && !filesModalProject && !modalOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key !== 'Escape') return;
+      if (previewImage) setPreviewImage(null);
+      else if (extractionModal) setExtractionModal(null);
+      else if (filesModalProject) setFilesModalProject(null);
+      else if (modalOpen && !submitting) setModalOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [previewImage, extractionModal, filesModalProject, modalOpen, submitting]);
 
   const loadProjects = useCallback(async () => {
     try {
@@ -483,6 +496,16 @@ export default function ManagerProjectsSection() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {typeof onOpenRequirements === 'function' && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenRequirements(p.projectId)}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#1E4F91]/30 bg-blue-50/70 px-3 text-xs font-semibold text-[#1E4F91] transition-colors hover:bg-blue-100/70"
+                      >
+                        <Icon name="review" className="h-3.5 w-3.5" />
+                        <span>Review Requirements</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => openProjectFiles(p)}
@@ -566,10 +589,10 @@ export default function ManagerProjectsSection() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="create-project-modal-title"
-            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-xl"
+            className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-6 py-4">
               <div>
                 <h3 id="create-project-modal-title" className="text-base font-bold text-[#172B4D]">
                   Create Project &amp; Invite Client
@@ -589,7 +612,7 @@ export default function ManagerProjectsSection() {
               </button>
             </div>
 
-            <form onSubmit={handleCreate} noValidate className="space-y-4 px-6 py-5">
+            <form onSubmit={handleCreate} noValidate className="space-y-4 overflow-y-auto px-6 py-5">
               <FormInput
                 id="proj-name"
                 name="name"

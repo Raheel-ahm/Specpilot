@@ -7,7 +7,7 @@ function RequirementsIllustration() {
       viewBox="0 0 340 210"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className="mx-auto w-full max-w-[300px]"
+      className="mx-auto h-auto w-full max-w-[265px]"
       aria-hidden="true"
     >
       {/* Subtle connector arrow from workflow node card to SRS document */}
@@ -144,14 +144,27 @@ export default function AuthShell({
   title,
   subtitle,
   activeTab = null,
+  scrollableRight = false,
   children,
   footer,
 }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F4F6F9] px-4 py-6 sm:px-6 sm:py-10">
-      <div className="grid w-full max-w-[940px] overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_12px_36px_rgba(23,43,77,0.08)] lg:grid-cols-12">
-        {/* Left Enterprise Brand Panel */}
-        <div className="relative flex flex-col justify-between overflow-hidden bg-[#1E4F91] px-8 py-9 text-white lg:col-span-5 lg:px-9 lg:py-11">
+    <div
+      className={`flex min-h-screen flex-col items-center justify-center bg-[#F4F6F9] px-4 py-6 sm:px-6 ${
+        scrollableRight ? 'lg:h-screen lg:overflow-hidden lg:py-5' : 'sm:py-10'
+      }`}
+    >
+      <div
+        className={`grid w-full max-w-[940px] overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_12px_36px_rgba(23,43,77,0.08)] lg:grid-cols-12 ${
+          scrollableRight ? 'lg:h-[min(648px,calc(100vh-40px))]' : ''
+        }`}
+      >
+        {/* Left Enterprise Brand Panel (Stationary on desktop) */}
+        <div
+          className={`relative flex flex-col justify-between overflow-hidden bg-[#1E4F91] px-7 py-7 text-white lg:col-span-5 lg:px-8 ${
+            scrollableRight ? 'lg:h-full lg:py-8' : 'sm:px-8 sm:py-9 lg:px-9 lg:py-10'
+          }`}
+        >
           {/* Subtle bottom waves matching reference */}
           <svg
             viewBox="0 0 400 120"
@@ -189,7 +202,7 @@ export default function AuthShell({
           </div>
 
           {/* Minimal Requirements Engineering Illustration */}
-          <div className="relative z-10 my-7 hidden lg:block">
+          <div className="relative z-10 my-5 hidden lg:flex lg:flex-1 lg:items-center lg:justify-center">
             <RequirementsIllustration />
           </div>
 
@@ -201,12 +214,18 @@ export default function AuthShell({
           </div>
         </div>
 
-        {/* Right Clean White Form Panel */}
-        <div className="flex flex-col justify-center bg-white px-6 py-8 sm:px-10 sm:py-10 lg:col-span-7">
-          <div className="mx-auto w-full max-w-[400px]">
+        {/* Right Clean White Form Panel (Independent vertical scroll when scrollableRight is true) */}
+        <div
+          className={`flex flex-col bg-white px-6 py-7 sm:px-9 lg:col-span-7 ${
+            scrollableRight
+              ? 'lg:h-full lg:overflow-y-auto lg:overflow-x-hidden lg:py-7 auth-scroll'
+              : 'justify-center sm:py-9'
+          }`}
+        >
+          <div className="mx-auto w-full max-w-[408px]">
             {activeTab && (
               <div
-                className="mb-7 grid grid-cols-2 border-b border-slate-200"
+                className={`${scrollableRight ? 'mb-5' : 'mb-6'} grid grid-cols-2 border-b border-slate-200`}
                 role="tablist"
                 aria-label="Authentication mode"
               >
@@ -214,7 +233,7 @@ export default function AuthShell({
                   to="/login"
                   role="tab"
                   aria-selected={activeTab === 'login'}
-                  className={`-mb-px border-b-2 pb-3 text-center text-sm font-semibold transition-colors ${
+                  className={`-mb-px border-b-2 pb-2.5 text-center text-sm font-semibold transition-colors ${
                     activeTab === 'login'
                       ? 'border-[#1E4F91] text-[#1E4F91]'
                       : 'border-transparent text-[#64748B] hover:text-[#172B4D]'
@@ -226,7 +245,7 @@ export default function AuthShell({
                   to="/register"
                   role="tab"
                   aria-selected={activeTab === 'register'}
-                  className={`-mb-px border-b-2 pb-3 text-center text-sm font-semibold transition-colors ${
+                  className={`-mb-px border-b-2 pb-2.5 text-center text-sm font-semibold transition-colors ${
                     activeTab === 'register'
                       ? 'border-[#1E4F91] text-[#1E4F91]'
                       : 'border-transparent text-[#64748B] hover:text-[#172B4D]'
@@ -237,14 +256,14 @@ export default function AuthShell({
               </div>
             )}
 
-            <div className="mb-6">
-              <h1 className="text-[22px] font-bold tracking-tight text-[#172B4D]">{title}</h1>
-              {subtitle && <p className="mt-1.5 text-sm leading-relaxed text-[#64748B]">{subtitle}</p>}
+            <div className={scrollableRight ? 'mb-4' : 'mb-5'}>
+              <h1 className="text-[21px] font-bold tracking-tight text-[#172B4D]">{title}</h1>
+              {subtitle && <p className="mt-1 text-sm leading-relaxed text-[#64748B]">{subtitle}</p>}
             </div>
 
             <div>{children}</div>
 
-            {footer && <div className="mt-6 text-center text-sm text-[#64748B]">{footer}</div>}
+            {footer && <div className="mt-5 pb-1 text-center text-sm text-[#64748B]">{footer}</div>}
           </div>
         </div>
       </div>

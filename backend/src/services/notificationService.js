@@ -1,4 +1,5 @@
 const ClientNotification = require('../models/ClientNotification');
+const Project = require('../models/Project');
 
 async function createClientNotification({
   userId,
@@ -33,6 +34,32 @@ function appendProjectActivity(project, { action, message, category = 'project',
   return entry;
 }
 
+async function pushProjectActivity(projectId, { action, message, category = 'project', actor = null }) {
+  if (!projectId) return null;
+  const entry = {
+    action,
+    message: String(message || action).slice(0, 300),
+    category,
+    actorId: actor?._id || null,
+    actorName: actor?.name || 'System',
+    actorRole: actor?.role === 'engineer' || actor?.role === 'client' ? actor.role : 'system',
+    timestamp: new Date(),
+  };
+  await Project.updateOne(
+    { _id: projectId },
+    {
+      $push: {
+        activityLog: {
+          $each: [entry],
+          $position: 0,
+          $slice: 100,
+        },
+      },
+    }
+  );
+  return entry;
+}
+
 function getProjectAuthorizedClientIds(project) {
   const set = new Set();
   if (project?.clientId) {
@@ -63,6 +90,7 @@ function isUserAuthorizedForProject(project, user) {
 module.exports = {
   createClientNotification,
   appendProjectActivity,
+  pushProjectActivity,
   getProjectAuthorizedClientIds,
   isUserAuthorizedForProject,
 };

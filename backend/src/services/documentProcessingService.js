@@ -8,9 +8,10 @@ const DocumentProcessingJob = require('../models/DocumentProcessingJob');
 const { readGridFSBuffer } = require('./gridfsService');
 const {
   createClientNotification,
-  appendProjectActivity,
+  pushProjectActivity,
   getProjectAuthorizedClientIds,
 } = require('./notificationService');
+const { enqueueNlpProcessing, cleanupDocumentNlpData } = require('./nlpProcessingService');
 
 const AI_SERVICE_URL = (process.env.AI_SERVICE_URL || 'http://localhost:8000').replace(/\/$/, '');
 const EXTRACTION_CONCURRENCY = Math.max(1, Math.min(Number(process.env.EXTRACTION_CONCURRENCY) || 2, 6));
@@ -349,7 +350,7 @@ async function executeJob(job) {
 
     const project = await Project.findById(fileDoc.project);
     if (project) {
-      appendProjectActivity(project, {
+      await pushProjectActivity(project._id, {
         action: finalStatus === 'Needs Review' ? 'document_needs_review' : 'document_processed',
         message:
           finalStatus === 'Needs Review'
@@ -357,7 +358,6 @@ async function executeJob(job) {
             : `Extracted text from "${fileDoc.originalName}" (${result.extractionMethod})`,
         category: 'files',
       });
-      await project.save();
 
       const clientIds = getProjectAuthorizedClientIds(project);
       await Promise.all(
@@ -380,6 +380,17 @@ async function executeJob(job) {
           }).catch(() => {})
         )
       );
+    }
+
+    // Automatically chain Phase 6 spaCy NLP analysis on non-empty extracted text
+    if (cleanedText.trim().length > 0) {
+      await enqueueNlpProcessing({
+        documentId: fileDoc._id,
+        project,
+        userId: job.requestedBy,
+      }).catch((nlpErr) => {
+        console.error('[DocProcessingWorker] Failed to enqueue NLP job:', nlpErr.message);
+      });
     }
   } catch (err) {
     const sanitized = sanitizeProcessingError(err);
@@ -413,12 +424,11 @@ async function executeJob(job) {
 
     const project = await Project.findById(fileDoc.project);
     if (project) {
-      appendProjectActivity(project, {
+      await pushProjectActivity(project._id, {
         action: 'document_processing_failed',
         message: `Text extraction failed for "${fileDoc.originalName}": ${sanitized.message}`,
         category: 'files',
       });
-      await project.save();
 
       const clientIds = getProjectAuthorizedClientIds(project);
       await Promise.all(
@@ -487,11 +497,12 @@ async function recoverInterruptedJobs() {
   }
 }
 
-async function cleanupDocumentProcessingData(documentId) {
+async function cleanupDocumentProcessingData(documentId, projectObjectId = null) {
   await Promise.all([
     DocumentExtractionSection.deleteMany({ documentId }),
     DocumentExtraction.deleteMany({ documentId }),
     DocumentProcessingJob.deleteMany({ documentId }),
+    cleanupDocumentNlpData(documentId, projectObjectId),
   ]);
 }
 

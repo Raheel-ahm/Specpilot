@@ -6,7 +6,7 @@ function ClientWorkspaceIllustration() {
       viewBox="0 0 340 200"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className="mx-auto w-full max-w-[290px]"
+      className="mx-auto h-auto w-full max-w-[265px]"
       aria-hidden="true"
     >
       {/* Left Client Document Card */}
@@ -62,12 +62,24 @@ function ClientWorkspaceIllustration() {
   );
 }
 
-export default function ClientAuthShell({ title, subtitle, badge = 'Client Portal', children, footer }) {
+export default function ClientAuthShell({ title, subtitle, badge = 'Client Portal', scrollableRight = false, children, footer }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F4F6F9] px-4 py-6 sm:px-6 sm:py-10">
-      <div className="grid w-full max-w-[960px] overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_12px_36px_rgba(23,43,77,0.08)] lg:grid-cols-12">
-        {/* Left Enterprise Brand Panel */}
-        <div className="relative flex flex-col justify-between overflow-hidden bg-[#1E4F91] px-8 py-9 text-white lg:col-span-5 lg:px-9 lg:py-11">
+    <div
+      className={`flex min-h-screen flex-col items-center justify-center bg-[#F4F6F9] px-4 py-6 sm:px-6 ${
+        scrollableRight ? 'lg:h-screen lg:overflow-hidden lg:py-5' : 'sm:py-10'
+      }`}
+    >
+      <div
+        className={`grid w-full max-w-[960px] overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_12px_36px_rgba(23,43,77,0.08)] lg:grid-cols-12 ${
+          scrollableRight ? 'lg:h-[min(648px,calc(100vh-40px))]' : ''
+        }`}
+      >
+        {/* Left Enterprise Brand Panel (Stationary on desktop) */}
+        <div
+          className={`relative flex flex-col justify-between overflow-hidden bg-[#1E4F91] px-7 py-7 text-white lg:col-span-5 lg:px-8 ${
+            scrollableRight ? 'lg:h-full lg:py-8' : 'sm:px-8 sm:py-9 lg:px-9 lg:py-10'
+          }`}
+        >
           <svg
             viewBox="0 0 400 120"
             preserveAspectRatio="none"
@@ -98,7 +110,7 @@ export default function ClientAuthShell({ title, subtitle, badge = 'Client Porta
             </p>
           </div>
 
-          <div className="relative z-10 my-7 hidden lg:block">
+          <div className="relative z-10 my-5 hidden lg:flex lg:flex-1 lg:items-center lg:justify-center">
             <ClientWorkspaceIllustration />
           </div>
 
@@ -110,16 +122,22 @@ export default function ClientAuthShell({ title, subtitle, badge = 'Client Porta
         </div>
 
         {/* Right Clean White Surface */}
-        <div className="flex flex-col justify-center bg-white px-6 py-8 sm:px-10 sm:py-10 lg:col-span-7">
+        <div
+          className={`flex flex-col bg-white px-6 py-7 sm:px-9 lg:col-span-7 ${
+            scrollableRight
+              ? 'lg:h-full lg:overflow-y-auto lg:overflow-x-hidden lg:py-7 auth-scroll'
+              : 'justify-center sm:py-9'
+          }`}
+        >
           <div className="mx-auto w-full max-w-[430px]">
-            <div className="mb-5">
-              <h1 className="text-[22px] font-bold tracking-tight text-[#172B4D]">{title}</h1>
-              {subtitle && <p className="mt-1.5 text-sm leading-relaxed text-[#64748B]">{subtitle}</p>}
+            <div className={scrollableRight ? 'mb-4' : 'mb-5'}>
+              <h1 className="text-[21px] font-bold tracking-tight text-[#172B4D]">{title}</h1>
+              {subtitle && <p className="mt-1 text-sm leading-relaxed text-[#64748B]">{subtitle}</p>}
             </div>
 
             <div>{children}</div>
 
-            {footer && <div className="mt-6 text-center text-sm text-[#64748B]">{footer}</div>}
+            {footer && <div className="mt-5 pb-1 text-center text-sm text-[#64748B]">{footer}</div>}
           </div>
         </div>
       </div>

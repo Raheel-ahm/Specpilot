@@ -35,3 +35,16 @@ MAX_IMAGE_PIXELS = _int_env("MAX_IMAGE_PIXELS", 40_000_000)
 MAX_ZIP_UNCOMPRESSED_BYTES = _int_env("MAX_ZIP_UNCOMPRESSED_MB", 100) * 1024 * 1024
 MAX_ZIP_ENTRIES = _int_env("MAX_ZIP_ENTRIES", 2000)
 MAX_DOCX_OCR_IMAGES = _int_env("MAX_DOCX_OCR_IMAGES", 15, minimum=0)
+
+SPACY_MODEL = os.getenv("SPACY_MODEL", "en_core_web_sm").strip() or "en_core_web_sm"
+
+
+def _float_env(name: str, default: float, minimum: float = 0.0, maximum: float = 1.0) -> float:
+    try:
+        val = float(os.getenv(name, str(default)))
+        return val if minimum <= val <= maximum else default
+    except (TypeError, ValueError):
+        return default
+
+
+NLP_DUPLICATE_THRESHOLD = _float_env("NLP_DUPLICATE_THRESHOLD", 0.85, minimum=0.1, maximum=1.0)

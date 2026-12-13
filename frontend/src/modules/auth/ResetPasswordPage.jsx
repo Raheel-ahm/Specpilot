@@ -159,6 +159,7 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthShell
+      scrollableRight
       title="Set a New Password"
       subtitle={
         maskedEmail

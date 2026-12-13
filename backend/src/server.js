@@ -3,6 +3,7 @@ const http = require('http');
 const app = require('./app');
 const { connectDB, disconnectDB } = require('./config/db');
 const { recoverInterruptedJobs } = require('./services/documentProcessingService');
+const { recoverInterruptedNlpJobs } = require('./services/nlpProcessingService');
 const initSocket = require('./socket');
 
 const PORT = process.env.PORT || 5000;
@@ -13,6 +14,7 @@ async function startServer() {
   try {
     await connectDB();
     await recoverInterruptedJobs();
+    await recoverInterruptedNlpJobs();
   } catch (err) {
     console.error(`[Startup] MongoDB connection failed: ${err.message}`);
     console.warn(

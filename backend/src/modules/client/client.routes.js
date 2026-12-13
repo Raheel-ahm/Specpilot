@@ -67,8 +67,9 @@ router.post(
   ctrl.clientResetPassword
 );
 
-// Client Project Summary (Project-Level Authorization Enforced)
+// Client Project Summary & Read-Only Shared Requirements (Project-Level Authorization Enforced)
 router.get('/projects/:projectId/summary', protect, clientOnly, ctrl.getClientProjectSummary);
+router.get('/projects/:projectId/requirements', protect, clientOnly, ctrl.listClientSharedRequirements);
 
 // Client Notifications (Real MongoDB Events)
 router.get('/notifications', protect, clientOnly, ctrl.listClientNotifications);

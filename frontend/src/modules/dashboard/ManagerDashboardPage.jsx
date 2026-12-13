@@ -1,35 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../components/NotificationProvider';
+import { normalizeApiError } from '../../api/client';
 import Icon from '../../components/icons';
+import LogoutConfirmModal from '../../components/LogoutConfirmModal';
 import ManagerProjectsSection from './ManagerProjectsSection';
-
-const COMING_SOON_MODULES = [
-  {
-    id: 'projects',
-    label: 'Projects & Client Invitations',
-    icon: 'folder',
-    description: 'Create requirements projects, generate unique project IDs, and send secure client invite URLs.',
-  },
-  {
-    id: 'consultation',
-    label: 'AI Client Consultation',
-    icon: 'chat',
-    description: 'Conduct structured voice and chat elicitation sessions powered by fine-tuned NLP models.',
-  },
-  {
-    id: 'requirements',
-    label: 'Requirement Extraction & Review',
-    icon: 'review',
-    description: 'Extract requirements from PDF, DOCX, and images, validate IEEE 830 compliance, and approve sets.',
-  },
-  {
-    id: 'artifacts',
-    label: 'SRS, UML, Agile Stories & Tests',
-    icon: 'file',
-    description: 'Generate SRS documents, traceability matrices, UML diagrams, user stories, and test cases.',
-  },
-];
+import ManagerRequirementReviewSection from './ManagerRequirementReviewSection';
 
 function formatDateTime(value) {
   if (!value) return '—';
@@ -58,29 +35,54 @@ function getInitials(name = '') {
 
 export default function ManagerDashboardPage() {
   const { user, logout } = useAuth();
+  const notify = useNotification();
   const navigate = useNavigate();
   const [activeNav, setActiveNav] = useState('overview');
+  const [reviewProjectId, setReviewProjectId] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const handleLogout = async () => {
+  const openLogoutConfirm = () => {
+    if (loggingOut) return;
+    setLogoutError('');
+    setMobileMenuOpen(false);
+    setLogoutModalOpen(true);
+  };
+
+  const closeLogoutConfirm = () => {
+    if (loggingOut) return;
+    setLogoutModalOpen(false);
+    setLogoutError('');
+  };
+
+  const handleConfirmLogout = async () => {
+    if (loggingOut) return;
     setLoggingOut(true);
+    setLogoutError('');
     try {
       await logout();
+      setLogoutModalOpen(false);
       navigate('/login', { replace: true, state: { message: 'You have been signed out securely.' } });
+    } catch (err) {
+      const msg = normalizeApiError(err).message || 'Unable to sign out right now. Please try again.';
+      setLogoutError(msg);
+      notify.error('Sign Out Failed', msg);
     } finally {
       setLoggingOut(false);
     }
   };
 
   const navItems = [
-    { id: 'overview', label: 'Overview', icon: 'dashboard', comingSoon: false },
-    { id: 'projects', label: 'Projects', icon: 'folder', comingSoon: false },
-    { id: 'profile', label: 'Profile & Security', icon: 'user', comingSoon: false },
+    { id: 'overview', label: 'Overview', icon: 'dashboard' },
+    { id: 'projects', label: 'Projects', icon: 'folder' },
+    { id: 'requirements', label: 'Requirement Review', icon: 'review' },
+    { id: 'profile', label: 'Profile & Security', icon: 'user' },
   ];
 
   return (
-    <div className="flex min-h-screen bg-[#F4F6F9] text-[#172B4D]">
+    <div className="flex min-h-screen overflow-x-hidden bg-[#F4F6F9] text-[#172B4D]">
       {/* Mobile Sidebar Backdrop */}
       {mobileMenuOpen && (
         <div
@@ -141,11 +143,6 @@ export default function ManagerDashboardPage() {
                   <Icon name={item.icon} className="h-4 w-4 shrink-0" />
                   <span>{item.label}</span>
                 </span>
-                {item.comingSoon && (
-                  <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold text-blue-100">
-                    Soon
-                  </span>
-                )}
               </button>
             );
           })}
@@ -165,7 +162,7 @@ export default function ManagerDashboardPage() {
           <button
             type="button"
             disabled={loggingOut}
-            onClick={handleLogout}
+            onClick={openLogoutConfirm}
             className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 text-xs font-semibold text-white transition-colors hover:bg-white/20 disabled:opacity-60"
           >
             <Icon name={loggingOut ? 'loader' : 'logout'} className={`h-3.5 w-3.5 ${loggingOut ? 'animate-spin' : ''}`} />
@@ -193,6 +190,8 @@ export default function ManagerDashboardPage() {
                   ? 'Manager Overview'
                   : activeNav === 'projects'
                   ? 'Projects'
+                  : activeNav === 'requirements'
+                  ? 'Requirement Review'
                   : 'Profile & Security'}
               </h1>
               <p className="hidden text-xs text-[#64748B] sm:block">
@@ -212,10 +211,10 @@ export default function ManagerDashboardPage() {
             <button
               type="button"
               disabled={loggingOut}
-              onClick={handleLogout}
+              onClick={openLogoutConfirm}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-[#172B4D] transition-colors hover:bg-[#F4F6F9] disabled:opacity-60"
             >
-              <Icon name="logout" className="h-3.5 w-3.5 text-[#64748B]" />
+              <Icon name={loggingOut ? 'loader' : 'logout'} className={`h-3.5 w-3.5 text-[#64748B] ${loggingOut ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">{loggingOut ? 'Signing out...' : 'Logout'}</span>
             </button>
           </div>
@@ -234,7 +233,7 @@ export default function ManagerDashboardPage() {
                   Welcome back, {user?.name}
                 </h2>
                 <p className="mt-1.5 max-w-2xl text-sm text-blue-100">
-                  Your SpecPilot Manager account is active and connected to MongoDB Atlas. Project workflows and client invitation tools will be unlocked in upcoming milestones.
+                  Your SpecPilot Manager account is active. Manage your projects, collaborate with Clients, review submitted documents, and analyze software requirements from your workspace.
                 </p>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/25">
@@ -245,7 +244,14 @@ export default function ManagerDashboardPage() {
           </div>
 
           {activeNav === 'projects' ? (
-            <ManagerProjectsSection />
+            <ManagerProjectsSection
+              onOpenRequirements={(projId) => {
+                setReviewProjectId(projId || '');
+                setActiveNav('requirements');
+              }}
+            />
+          ) : activeNav === 'requirements' ? (
+            <ManagerRequirementReviewSection initialProjectId={reviewProjectId} />
           ) : (
             <div className="grid gap-6 lg:grid-cols-12">
               {/* Live Profile Details from MongoDB Atlas */}
@@ -334,49 +340,19 @@ export default function ManagerDashboardPage() {
                   <p className="text-xs text-[#64748B]">No recent authentication events recorded yet.</p>
                 )}
               </section>
-
-              {/* Upcoming Features Clearly Marked Coming Soon */}
-              {activeNav === 'overview' && (
-                <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-12">
-                  <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3.5">
-                    <div>
-                      <h3 className="text-sm font-bold text-[#172B4D]">Upcoming Platform Modules</h3>
-                      <p className="mt-0.5 text-xs text-[#64748B]">
-                        Scheduled for upcoming SpecPilot development chunks
-                      </p>
-                    </div>
-                    <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-[#1E4F91]">
-                      Coming Soon
-                    </span>
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {COMING_SOON_MODULES.map((mod) => (
-                      <div
-                        key={mod.id}
-                        className="flex items-start gap-3.5 rounded-lg border border-slate-200/90 bg-[#F8FAFC] p-4"
-                      >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-[#1E4F91] ring-1 ring-slate-200">
-                          <Icon name={mod.icon} className="h-4 w-4" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <h4 className="text-sm font-semibold text-[#172B4D]">{mod.label}</h4>
-                            <span className="shrink-0 rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-[#64748B]">
-                              Coming Soon
-                            </span>
-                          </div>
-                          <p className="mt-1 text-xs leading-relaxed text-[#64748B]">{mod.description}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
             </div>
           )}
         </main>
       </div>
+
+      <LogoutConfirmModal
+        open={logoutModalOpen}
+        loading={loggingOut}
+        error={logoutError}
+        portalLabel="Manager Workspace"
+        onCancel={closeLogoutConfirm}
+        onConfirm={handleConfirmLogout}
+      />
     </div>
   );
 }

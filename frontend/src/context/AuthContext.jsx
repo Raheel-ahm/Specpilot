@@ -52,8 +52,23 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     try {
       await authApi.logoutManager();
-    } finally {
       setUser(null);
+    } catch (err) {
+      const status = err?.response?.status;
+      const code = err?.response?.data?.code;
+      // If CSRF cookie was missing or stale (e.g. after switching sessions), refresh CSRF token once and retry
+      if (status === 403 && (code === 'CSRF_TOKEN_MISSING' || code === 'CSRF_TOKEN_INVALID')) {
+        await authApi.ensureCsrfToken();
+        await authApi.logoutManager();
+        setUser(null);
+        return;
+      }
+      // If session is already gone/expired on server, clear local state cleanly
+      if (status === 401) {
+        setUser(null);
+        return;
+      }
+      throw err;
     }
   }, []);
 
