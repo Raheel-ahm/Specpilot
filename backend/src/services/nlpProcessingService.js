@@ -32,26 +32,6 @@ function buildSourceFingerprint(documentId, sourceRef, normalizedSentence, occur
     .digest('hex');
 }
 
-function inferRequirementCategory(candidate) {
-  if (candidate?.preliminaryCategory === 'Functional' || candidate?.preliminaryCategory === 'Non-Functional') {
-    return candidate.preliminaryCategory;
-  }
-  const detId = String(candidate?.detectedRequirementId || '').toUpperCase();
-  if (detId.startsWith('NFR')) return 'Non-Functional';
-  const text = `${candidate?.normalizedSentence || candidate?.originalSentence || ''} ${candidate?.source?.sheetName || ''}`.toLowerCase();
-  if (
-    /\b(?:non-functional|performance|latency|response time|load time|uptime|availability|scalability|scalable|security|bcrypt|encrypt|wcag|accessibility|throughput|user[\s-]?friendly|easy to use|intuitive|usability|reliable|reliability|unauthorized access|role-based access)\b/.test(
-      text
-    ) ||
-    (/\b(?:respond|load|render|process|complete|execute|handle)\b/.test(text) &&
-      /\b(?:quickly|fast|rapidly|immediately|efficiently|efficient|within\s+\d+(?:\.\d+)?\s*(?:ms|millisecond|milliseconds|sec|second|seconds|min|minute|minutes)|under\s+\d+(?:\.\d+)?\s*(?:ms|sec|second|seconds))\b/.test(
-        text
-      ))
-  ) {
-    return 'Non-Functional';
-  }
-  return 'Functional';
-}
 
 async function allocateNextCandidateNumbers(projectObjectId, count) {
   if (count <= 0) return [];
@@ -170,7 +150,7 @@ async function recalculateProjectDuplicates(projectObjectId, threshold = DEFAULT
   };
 }
 
-async function reanalyzeEditedRequirement(requirementDoc, editedSentence, explicitCategoryOverride = null) {
+async function reanalyzeEditedRequirement(requirementDoc, editedSentence) {
   const secret = getInternalSecret();
   if (!secret || secret.length < 24) {
     const err = new Error('Internal NLP service token is not configured.');
@@ -195,10 +175,6 @@ async function reanalyzeEditedRequirement(requirementDoc, editedSentence, explic
   const analysis = data.analysis;
   requirementDoc.editedSentence = editedSentence.trim();
   requirementDoc.normalizedSentence = analysis.normalizedSentence || editedSentence.trim();
-  requirementDoc.category = explicitCategoryOverride || inferRequirementCategory({
-    ...analysis,
-    source: { sheetName: requirementDoc.sourceSheetName || '' },
-  });
   requirementDoc.actor = analysis.actor ?? null;
   requirementDoc.action = analysis.action ?? null;
   requirementDoc.object = analysis.object ?? null;
@@ -387,7 +363,6 @@ async function executeNlpJob(job) {
         // Preserve Manager decisions on reviewed items; refresh linguistic/ambiguity metadata on Pending items
         if (existing.reviewStatus === 'Pending') {
           existing.normalizedSentence = cand.normalizedSentence || existing.normalizedSentence;
-          existing.category = inferRequirementCategory(cand);
           existing.actor = cand.actor ?? null;
           existing.action = cand.action ?? null;
           existing.object = cand.object ?? null;
@@ -434,7 +409,6 @@ async function executeNlpJob(job) {
         detectedRequirementId: cand.detectedRequirementId || null,
         originalSentence: cand.originalSentence,
         normalizedSentence: cand.normalizedSentence,
-        category: inferRequirementCategory(cand),
         actor: cand.actor ?? null,
         action: cand.action ?? null,
         object: cand.object ?? null,

@@ -7,7 +7,7 @@ const TYPE_CONFIG = {
   success: {
     icon: 'checkCircle',
     iconClass: 'text-emerald-600',
-    progressClass: 'bg-[#1E4F91]',
+    progressClass: 'bg-brand-primary',
     defaultDuration: 4000,
     role: 'status',
   },
@@ -20,15 +20,15 @@ const TYPE_CONFIG = {
   },
   warning: {
     icon: 'alert',
-    iconClass: 'text-amber-600',
-    progressClass: 'bg-amber-500',
+    iconClass: 'text-mist-600',
+    progressClass: 'bg-mist-500',
     defaultDuration: 4500,
     role: 'alert',
   },
   info: {
     icon: 'shieldCheck',
-    iconClass: 'text-[#1E4F91]',
-    progressClass: 'bg-[#1E4F91]',
+    iconClass: 'text-brand-primary',
+    progressClass: 'bg-brand-primary',
     defaultDuration: 4000,
     role: 'status',
   },
@@ -66,7 +66,7 @@ function ToastItem({ toast, onRemove }) {
       role={config.role}
       aria-live={config.role === 'alert' ? 'assertive' : 'polite'}
       data-testid={`toast-${toast.type}`}
-      className={`pointer-events-auto relative w-full overflow-hidden rounded-[10px] border border-slate-200/90 bg-white shadow-[0_10px_28px_rgba(23,43,77,0.12)] sm:w-[344px] ${
+      className={`pointer-events-auto relative w-full overflow-hidden rounded-[10px] border border-stone-200/90 bg-white shadow-[0_10px_28px_rgba(36,35,32,0.12)] sm:w-[344px] ${
         exiting ? 'toast-exit' : 'toast-enter'
       }`}
     >
@@ -77,10 +77,10 @@ function ToastItem({ toast, onRemove }) {
 
         <div className="min-w-0 flex-1">
           {toast.title && (
-            <p className="text-[13px] font-semibold leading-snug text-[#172B4D]">{toast.title}</p>
+            <p className="text-[13px] font-semibold leading-snug text-brand-text">{toast.title}</p>
           )}
           {toast.message && (
-            <p className="mt-0.5 text-xs leading-relaxed text-[#64748B]">{toast.message}</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-brand-muted">{toast.message}</p>
           )}
         </div>
 
@@ -88,14 +88,14 @@ function ToastItem({ toast, onRemove }) {
           type="button"
           onClick={triggerDismiss}
           aria-label="Close notification"
-          className="-mr-1 -mt-0.5 shrink-0 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#172B4D]"
+          className="-mr-1 -mt-0.5 shrink-0 rounded-md p-1 text-stone-400 transition-colors hover:bg-stone-100 hover:text-brand-text"
         >
           <Icon name="x" className="h-3.5 w-3.5" />
         </button>
       </div>
 
       {duration > 0 && (
-        <div className="h-[3px] w-full bg-slate-100">
+        <div className="h-[3px] w-full bg-stone-100">
           <div
             className={`toast-progress h-full ${config.progressClass}`}
             style={{ animationDuration: `${duration}ms` }}

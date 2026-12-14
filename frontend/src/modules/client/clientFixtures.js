@@ -17,7 +17,7 @@ export const CLIENT_PREVIEW_PROJECTS = [
     description:
       'Replace manual spreadsheet dispatch tracking with a centralized web portal for shipment booking, driver assignment, proof-of-delivery capture, and automated client billing alerts.',
     status: 'Active',
-    consultationStatus: 'Awaiting Backend AI',
+    consultationStatus: 'Started',
     createdAt: '2026-12-05T09:00:00Z',
     manager: {
       name: 'Hadia Tufail',
@@ -90,21 +90,21 @@ export const CLIENT_PREVIEW_FILES = [
       'data:image/svg+xml;utf8,' +
       encodeURIComponent(
         `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
-          <rect width="640" height="360" fill="#F8FAFC"/>
-          <rect x="24" y="24" width="592" height="312" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
-          <text x="48" y="64" font-family="Inter, sans-serif" font-size="16" font-weight="700" fill="#172B4D">Whiteboard Sketch — Dispatch Workflow</text>
-          <rect x="52" y="120" width="136" height="72" rx="8" fill="#EFF6FF" stroke="#1E4F91" stroke-width="2"/>
-          <text x="120" y="152" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#1E4F91">1. Order Intake</text>
-          <text x="120" y="170" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#64748B">Client Portal</text>
-          <path d="M196 156 H244" stroke="#1E4F91" stroke-width="2" marker-end="url(#arrow)"/>
-          <rect x="252" y="120" width="140" height="72" rx="8" fill="#EFF6FF" stroke="#1E4F91" stroke-width="2"/>
-          <text x="322" y="152" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#1E4F91">2. Assign Driver</text>
-          <text x="322" y="170" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#64748B">Dispatch Desk</text>
-          <path d="M400 156 H448" stroke="#1E4F91" stroke-width="2"/>
-          <rect x="456" y="120" width="136" height="72" rx="8" fill="#EFF6FF" stroke="#1E4F91" stroke-width="2"/>
-          <text x="524" y="152" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#1E4F91">3. Proof of Delivery</text>
-          <text x="524" y="170" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#64748B">Photo + Sign-Off</text>
-          <text x="48" y="280" font-family="Inter, sans-serif" font-size="11" fill="#64748B">Sample requirement image preview (UI fixture — OCR not enabled in Phase 1)</text>
+          <rect width="640" height="360" fill="#f8fafc"/>
+          <rect x="24" y="24" width="592" height="312" rx="12" fill="#FFFFFF" stroke="#e2e8f0" stroke-width="2"/>
+          <text x="48" y="64" font-family="Inter, sans-serif" font-size="16" font-weight="700" fill="#0f172a">Whiteboard Sketch — Dispatch Workflow</text>
+          <rect x="52" y="120" width="136" height="72" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+          <text x="120" y="152" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#2563eb">1. Order Intake</text>
+          <text x="120" y="170" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#475569">Client Portal</text>
+          <path d="M196 156 H244" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow)"/>
+          <rect x="252" y="120" width="140" height="72" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+          <text x="322" y="152" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#2563eb">2. Assign Driver</text>
+          <text x="322" y="170" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#475569">Dispatch Desk</text>
+          <path d="M400 156 H448" stroke="#2563eb" stroke-width="2"/>
+          <rect x="456" y="120" width="136" height="72" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+          <text x="524" y="152" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#2563eb">3. Proof of Delivery</text>
+          <text x="524" y="170" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#475569">Photo + Sign-Off</text>
+          <text x="48" y="280" font-family="Inter, sans-serif" font-size="11" fill="#475569">Sample requirement image preview (UI fixture — OCR not enabled in Phase 1)</text>
         </svg>`
       ),
   },
@@ -168,7 +168,7 @@ export const CLIENT_PREVIEW_CONVERSATIONS = [
     id: 'sess_01',
     projectId: 'SP-2026-4821',
     title: 'Initial Dispatch Scope Clarification',
-    status: 'Pending Backend AI',
+    status: 'in_progress',
     updatedAt: '2026-12-10T14:20:00Z',
     messages: [
       {
@@ -186,8 +186,8 @@ export const CLIENT_PREVIEW_CONVERSATIONS = [
       },
       {
         id: 'm3',
-        sender: 'system',
-        text: 'Phase 1 UI Preview: Live AI follow-up question generation will activate once the FastAPI consultation model is connected in Phase 2.',
+        sender: 'assistant',
+        text: 'Who should be able to view the signed delivery photos?',
         timestamp: '2026-12-10T14:05:02Z',
       },
     ],

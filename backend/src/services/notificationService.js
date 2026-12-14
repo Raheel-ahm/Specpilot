@@ -6,6 +6,7 @@ async function createClientNotification({
   project = null,
   projectId = '',
   category = 'project',
+  requirementId,
   title,
   message,
 }) {
@@ -15,6 +16,7 @@ async function createClientNotification({
     project,
     projectId: String(projectId || '').toUpperCase(),
     category,
+    requirementId,
     title: String(title).slice(0, 160),
     message: String(message).slice(0, 500),
   });

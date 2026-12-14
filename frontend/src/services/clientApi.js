@@ -1,3 +1,4 @@
+import { readOnce } from '../api/workspaceCache';
 import api from '../api/client';
 
 export async function getClientInvitation(token) {
@@ -20,8 +21,7 @@ export async function loginClient({ email, password, rememberMe = false }) {
 }
 
 export async function fetchClientMe() {
-  const { data } = await api.get('/client/auth/me');
-  return data;
+  return readOnce('/client/auth/me', () => api.get('/client/auth/me').then(r => r.data));
 }
 
 export async function logoutClient() {
@@ -56,8 +56,7 @@ export async function clientVerifyOtp({ email, otp }) {
 }
 
 export async function checkClientResetSession() {
-  const { data } = await api.get('/client/auth/reset-session');
-  return data;
+  return readOnce('/client/auth/reset-session', () => api.get('/client/auth/reset-session').then(r => r.data));
 }
 
 export async function clientResetPassword({ newPassword, confirmPassword }) {
@@ -71,18 +70,17 @@ export async function clientResetPassword({ newPassword, confirmPassword }) {
 // --- Client Project Summary & Notifications ---
 
 export async function fetchClientProjectSummary(projectId) {
-  const { data } = await api.get(`/client/projects/${encodeURIComponent(projectId)}/summary`);
-  return data;
+  const url = `/client/projects/${encodeURIComponent(projectId)}/summary`;
+  return readOnce(url, () => api.get(url).then(r => r.data), 12000);
 }
 
 export async function fetchClientSharedRequirements(projectId) {
-  const { data } = await api.get(`/client/projects/${encodeURIComponent(projectId)}/requirements`);
-  return data;
+  const url = `/client/projects/${encodeURIComponent(projectId)}/requirements`;
+  return readOnce(url, () => api.get(url).then(r => r.data), 12000);
 }
 
 export async function fetchClientNotifications() {
-  const { data } = await api.get('/client/notifications');
-  return data;
+  return readOnce('/client/notifications', () => api.get('/client/notifications').then(r => r.data), 12000);
 }
 
 export async function markClientNotificationRead(notificationId) {
@@ -93,4 +91,12 @@ export async function markClientNotificationRead(notificationId) {
 export async function markAllClientNotificationsRead() {
   const { data } = await api.patch('/client/notifications/read-all');
   return data;
+}
+
+export async function sendClarification(req, text) {
+  const { data } = await api.post(
+    `/client/projects/${encodeURIComponent(req.projectId)}/requirements/${encodeURIComponent(req.id)}/clarification`,
+    { text, sharedAt: req.sharedAt }
+  );
+  return data.reply;
 }

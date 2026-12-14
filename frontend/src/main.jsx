@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import { NotificationProvider } from './components/NotificationProvider';
-import './index.css';
+import './index.css?theme=blue';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

@@ -1,0 +1,50 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Project = require('../src/models/Project');
+const Candidate = require('../src/models/RequirementCandidate');
+const Notification = require('../src/models/ClientNotification');
+const manager = require('../src/modules/nlp/nlp.controller');
+const client = require('../src/modules/client/client.controller');
+
+test('shared ambiguity asks a question, accepts an assigned client reply and protects the decision', async t => {
+  const project = { _id:'project', projectId:'SP-1', clientId:'client', engineerId:'owner' };
+  const doc = { _id:'doc', candidateId:'REQ-001', projectId:'SP-1', reviewStatus:'Accepted',
+    originalSentence:'This should be quick.', ambiguityFlags:[{ clarificationQuestion:'How fast?' }], save:async()=>{} };
+  t.mock.method(Project, 'findOne', async () => project);
+  t.mock.method(Project, 'updateOne', async () => ({}));
+  t.mock.method(Candidate, 'findOne', async () => doc);
+  const notifications = [];
+  t.mock.method(Notification, 'create', async n => notifications.push(n));
+  const params = { projectId:'SP-1', reqId:'REQ-001', candidateId:'REQ-001' };
+  const res = { status(code){this.code=code;return this},json(data){this.data=data} };
+  const fail = e => {throw e};
+  const share = () => manager.toggleShareRequirement({params,user:{_id:'owner',name:'Manager'},body:{shared:true}},res,fail);
+  await share();
+  assert.equal(notifications[0].requirementId,'REQ-001');
+  assert.match(notifications[0].message,/How fast/);
+  assert.match(notifications[0].title,/Ambiguous/);
+  const req = {params,user:{_id:'client',role:'client'},body:{sharedAt:doc.sharedAt.toISOString(),text:'Within two seconds.'}};
+  const write = t.mock.method(Candidate,'updateOne', async (filter,update) => {
+    assert.equal(filter.sharedWithClient,true);
+    assert.equal(filter.project,project._id);
+    assert.deepEqual(filter.sharedAt,doc.sharedAt);
+    assert.equal(filter.clarificationReplies.$not.$elemMatch.author,'client');
+    assert.deepEqual(Object.keys(update),['$push']);
+    assert.equal(update.$push.clarificationReplies.text,req.body.text);
+    return {modifiedCount:1};
+  });
+  await client.replyToClarification({...req,user:{...req.user,_id:'other'}},res,fail);
+  assert.equal(res.code,403);
+  await client.replyToClarification({...req,body:{...req.body,text:'  '}},res,fail);
+  assert.equal(res.code,400);
+  assert.equal(write.mock.callCount(),0);
+  await client.replyToClarification(req,res,fail);
+  assert.equal(res.code,201);
+  assert.equal(write.mock.callCount(),1);
+  write.mock.mockImplementation(async()=>({modifiedCount:0}));
+  await client.replyToClarification(req,res,fail);
+  assert.equal(res.code,409);
+  doc.ambiguityFlags=[];
+  await share();
+  assert.equal(notifications[1].title,'Approved Requirement Shared');
+});

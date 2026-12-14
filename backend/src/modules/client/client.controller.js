@@ -6,14 +6,16 @@ const ProjectFile = require('../../models/ProjectFile');
 const RequirementCandidate = require('../../models/RequirementCandidate');
 const PasswordReset = require('../../models/PasswordReset');
 const ClientNotification = require('../../models/ClientNotification');
+const Consultation = require('../consultation/consultation.model');
 const { sendPasswordResetOtp } = require('../../services/emailService');
 const {
   createClientNotification,
   appendProjectActivity,
+  pushProjectActivity,
   isUserAuthorizedForProject,
 } = require('../../services/notificationService');
 const {
-  SESSION_COOKIE,
+  CLIENT_SESSION_COOKIE,
   CSRF_COOKIE,
   OTP_EXPIRY_MS,
   OTP_MAX_ATTEMPTS,
@@ -21,9 +23,8 @@ const {
   RESET_SESSION_EXPIRY_MS,
   signSessionToken,
   verifySessionToken,
-  setSessionCookie,
-  clearSessionCookie,
-  clearResetSessionCookie,
+  setClientSessionCookie,
+  clearClientSessionCookie,
   signClientResetSessionCookie,
   verifyClientResetSessionCookie,
   clearClientResetSessionCookie,
@@ -95,7 +96,7 @@ function filterClientVisibleActivity(activityLog = [], limit = 15) {
     }));
 }
 
-function formatClientProject(project, fileStats = null, sharedRequirementsCount = 0) {
+function formatClientProject(project, fileStats = null, sharedRequirementsCount = 0, hasChat = false) {
   const stats = fileStats || { total: 0, documents: 0, images: 0 };
   return {
     id: project._id.toString(),
@@ -103,7 +104,7 @@ function formatClientProject(project, fileStats = null, sharedRequirementsCount 
     name: project.name,
     description: project.description || '',
     status: project.status === 'completed' ? 'Completed' : 'Active',
-    consultationStatus: 'Not Started',
+    consultationStatus: hasChat ? 'Started' : 'Not Started',
     documentsCount: stats.documents,
     imagesCount: stats.images,
     filesCount: stats.total,
@@ -124,7 +125,7 @@ function formatClientProject(project, fileStats = null, sharedRequirementsCount 
   };
 }
 
-async function getClientProjectsWithStats(clientUserId) {
+async function getClientProjectsWithStats(clientUserId, includeActivity = false) {
   const projects = await Project.find({
     $or: [{ clientId: clientUserId }, { clients: clientUserId }],
   })
@@ -134,9 +135,11 @@ async function getClientProjectsWithStats(clientUserId) {
   const projectObjectIds = projects.map((p) => p._id);
   const statsMap = new Map();
   const sharedReqMap = new Map();
+  const startedChats = new Set();
 
   if (projectObjectIds.length > 0) {
-    const [agg, reqAgg] = await Promise.all([
+    const [agg, reqAgg, chats] = await Promise.all([
+      // Counts and consultation state are scoped to this client's projects.
       ProjectFile.aggregate([
         { $match: { project: { $in: projectObjectIds } } },
         {
@@ -156,7 +159,9 @@ async function getClientProjectsWithStats(clientUserId) {
         },
         { $group: { _id: '$project', count: { $sum: 1 } } },
       ]),
+      Consultation.distinct('projectId', { clientId: clientUserId, projectId: { $in: projectObjectIds }, mode: 'chat' }),
     ]);
+    for (const id of chats) startedChats.add(String(id));
     for (const row of agg) {
       const key = row._id.project.toString();
       const cur = statsMap.get(key) || { total: 0, documents: 0, images: 0 };
@@ -170,17 +175,22 @@ async function getClientProjectsWithStats(clientUserId) {
     }
   }
 
-  return projects.map((proj) =>
-    formatClientProject(
+  return projects.map((proj, index) => {
+    const summary = formatClientProject(
       proj,
       statsMap.get(proj._id.toString()) || null,
-      sharedReqMap.get(proj._id.toString()) || 0
-    )
-  );
+      sharedReqMap.get(proj._id.toString()) || 0,
+      startedChats.has(String(proj._id))
+    );
+    if (includeActivity && index === 0) {
+      summary.recentActivity = filterClientVisibleActivity(proj.activityLog, 15);
+    }
+    return summary;
+  });
 }
 
 async function getAuthenticatedClientFromCookie(req) {
-  const rawToken = req.cookies?.[SESSION_COOKIE];
+  const rawToken = req.cookies?.[CLIENT_SESSION_COOKIE];
   if (!rawToken) return null;
   try {
     const decoded = verifySessionToken(rawToken);
@@ -556,7 +566,7 @@ exports.clientLogin = async (req, res, next) => {
     ]);
 
     const token = signSessionToken(user, Boolean(rememberMe));
-    setSessionCookie(res, token, Boolean(rememberMe));
+    setClientSessionCookie(res, token, Boolean(rememberMe));
     setCsrfCookie(res, req.cookies?.[CSRF_COOKIE]);
 
     return res.status(200).json({
@@ -575,7 +585,7 @@ exports.clientLogin = async (req, res, next) => {
 exports.clientMe = async (req, res, next) => {
   try {
     const [projects, unreadNotificationsCount] = await Promise.all([
-      getClientProjectsWithStats(req.user._id),
+      getClientProjectsWithStats(req.user._id, true),
       ClientNotification.countDocuments({ userId: req.user._id, read: false }),
     ]);
 
@@ -614,7 +624,7 @@ exports.getClientProjectSummary = async (req, res, next) => {
       });
     }
 
-    const [documentsCount, imagesCount, sharedRequirementsCount] = await Promise.all([
+    const [documentsCount, imagesCount, sharedRequirementsCount, chat] = await Promise.all([
       ProjectFile.countDocuments({ project: project._id, category: 'document' }),
       ProjectFile.countDocuments({ project: project._id, category: 'image' }),
       RequirementCandidate.countDocuments({
@@ -622,6 +632,7 @@ exports.getClientProjectSummary = async (req, res, next) => {
         sharedWithClient: true,
         reviewStatus: { $in: ['Accepted', 'Edited'] },
       }),
+      Consultation.exists({ projectId: project._id, clientId: req.user._id, mode: 'chat' }),
     ]);
 
     return res.status(200).json({
@@ -633,7 +644,8 @@ exports.getClientProjectSummary = async (req, res, next) => {
           images: imagesCount,
           total: documentsCount + imagesCount,
         },
-        sharedRequirementsCount
+        sharedRequirementsCount,
+        Boolean(chat)
       ),
       recentActivity: filterClientVisibleActivity(project.activityLog, 15),
     });
@@ -645,7 +657,7 @@ exports.getClientProjectSummary = async (req, res, next) => {
 // POST /api/client/auth/logout — Clear Client session cookie
 exports.clientLogout = async (req, res, next) => {
   try {
-    const rawToken = req.cookies?.[SESSION_COOKIE];
+    const rawToken = req.cookies?.[CLIENT_SESSION_COOKIE];
     if (rawToken) {
       try {
         const decoded = verifySessionToken(rawToken);
@@ -658,8 +670,7 @@ exports.clientLogout = async (req, res, next) => {
         // Ignore expired/invalid token on logout
       }
     }
-    clearSessionCookie(res);
-    clearResetSessionCookie(res);
+    clearClientSessionCookie(res);
     clearClientResetSessionCookie(res);
 
     return res.status(200).json({
@@ -667,7 +678,7 @@ exports.clientLogout = async (req, res, next) => {
       message: 'Signed out successfully.',
     });
   } catch (err) {
-    clearSessionCookie(res);
+    clearClientSessionCookie(res);
     return next(err);
   }
 };
@@ -701,7 +712,7 @@ exports.clientChangePassword = async (req, res, next) => {
     await user.save();
 
     const freshToken = signSessionToken(user, false);
-    setSessionCookie(res, freshToken, false);
+    setClientSessionCookie(res, freshToken, false);
     setCsrfCookie(res, req.cookies?.[CSRF_COOKIE]);
 
     return res.status(200).json({
@@ -1099,7 +1110,7 @@ exports.clientResetPassword = async (req, res, next) => {
     );
 
     clearClientResetSessionCookie(res);
-    clearSessionCookie(res);
+    clearClientSessionCookie(res);
 
     return res.status(200).json({
       success: true,
@@ -1116,6 +1127,7 @@ function serializeNotification(doc) {
   return {
     id: doc._id.toString(),
     projectId: doc.projectId || '',
+    requirementId: doc.requirementId || doc.message.match(/\bREQ-\d+\b/i)?.[0],
     category: doc.category,
     title: doc.title,
     message: doc.message,
@@ -1226,7 +1238,7 @@ exports.listClientSharedRequirements = async (req, res, next) => {
       sharedWithClient: true,
       reviewStatus: { $in: ['Accepted', 'Edited'] },
     })
-      .select('candidateId projectId originalSentence editedSentence category reviewStatus sourceDocumentName sourceRef sharedAt updatedAt')
+      .select('candidateId projectId originalSentence editedSentence ambiguityFlags clarificationReplies reviewStatus sourceDocumentName sourceRef sharedAt updatedAt')
       .sort({ candidateId: 1 })
       .lean();
 
@@ -1236,10 +1248,12 @@ exports.listClientSharedRequirements = async (req, res, next) => {
         description.length > 72 ? `${description.slice(0, 69).trim()}...` : description;
       return {
         id: d.candidateId,
+        questions: (d.ambiguityFlags || []).map(flag => flag.clarificationQuestion),
+        reply: (d.clarificationReplies || []).find(r => String(r.author) === String(req.user._id)
+          && r.sharedAt?.getTime() === d.sharedAt?.getTime())?.text || '',
         projectId: d.projectId,
         title,
         description,
-        category: d.category || 'Functional',
         status: d.reviewStatus === 'Edited' ? 'Updated' : 'Approved',
         sourceDocument: d.sourceDocumentName || '',
         sourceRef: d.sourceRef || '',
@@ -1253,6 +1267,39 @@ exports.listClientSharedRequirements = async (req, res, next) => {
       count: requirements.length,
       requirements,
     });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.replyToClarification = async (req, res, next) => {
+  try {
+    const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    const sharedAt = new Date(req.body?.sharedAt);
+    if (!text || text.length > 2000 || !req.body?.sharedAt || !Number.isFinite(sharedAt.getTime())) {
+      return res.status(400).json({ message: 'Enter a clarification of up to 2,000 characters.' });
+    }
+    const project = await Project.findOne({ projectId: req.params.projectId.toUpperCase() });
+    if (!project || !isUserAuthorizedForProject(project, req.user)) {
+      return res.status(403).json({ message: 'You do not have access to this project.' });
+    }
+    const author = req.user._id;
+    const result = await RequirementCandidate.updateOne({
+      project: project._id, candidateId: req.params.candidateId,
+      sharedWithClient: true, sharedAt, reviewStatus: { $in: ['Accepted', 'Edited'] },
+      'ambiguityFlags.0': { $exists: true },
+      clarificationReplies: { $not: { $elemMatch: { author, sharedAt } } },
+    }, {
+      $push: { clarificationReplies: { author, name: req.user.name, sharedAt, text, sentAt: new Date() } },
+    }, { runValidators: true });
+    if (!result.modifiedCount) {
+      return res.status(409).json({ message: 'This request has changed or already has a reply. Reopen the requirement.' });
+    }
+    await pushProjectActivity(project._id, {
+      action: 'requirement_clarified', category: 'requirements', actor: req.user,
+      message: `${req.user.name} sent a clarification for ${req.params.candidateId}.`,
+    });
+    return res.status(201).json({ success: true, reply: text });
   } catch (err) {
     return next(err);
   }

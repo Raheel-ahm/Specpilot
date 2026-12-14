@@ -56,24 +56,24 @@ export function FormInput({
   return (
     <div>
       {label && (
-        <label htmlFor={id} className="mb-1.5 block text-xs font-semibold text-[#172B4D]">
+        <label htmlFor={id} className="mb-1.5 block text-xs font-semibold text-brand-text">
           {label}
         </label>
       )}
       <div className="relative">
         {icon && (
-          <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#64748B]">
+          <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-brand-muted">
             <Icon name={icon} className="h-4 w-4" />
           </span>
         )}
         <input
           id={id}
-          className={`h-10 w-full rounded-lg border bg-white text-sm text-[#172B4D] placeholder-[#94A3B8] outline-none transition ${
+          className={`h-10 w-full rounded-lg border bg-white text-sm text-brand-text placeholder-stone-400 outline-none transition ${
             icon ? 'pl-10 pr-3.5' : 'px-3.5'
           } ${
             error
               ? 'border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-100'
-              : 'border-slate-300 focus:border-[#1E4F91] focus:ring-2 focus:ring-[#1E4F91]/15'
+              : 'border-stone-300 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15'
           } ${className}`}
           aria-invalid={error ? 'true' : 'false'}
           {...props}
@@ -105,12 +105,12 @@ export function PasswordInput({
   return (
     <div>
       {label && (
-        <label htmlFor={id} className="mb-1.5 block text-xs font-semibold text-[#172B4D]">
+        <label htmlFor={id} className="mb-1.5 block text-xs font-semibold text-brand-text">
           {label}
         </label>
       )}
       <div className="relative">
-        <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#64748B]">
+        <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-brand-muted">
           <Icon name="lock" className="h-4 w-4" />
         </span>
         <input
@@ -123,17 +123,17 @@ export function PasswordInput({
           autoComplete={autoComplete}
           disabled={disabled}
           aria-invalid={error ? 'true' : 'false'}
-          className={`h-10 w-full rounded-lg border bg-white pl-10 pr-10 text-sm text-[#172B4D] placeholder-[#94A3B8] outline-none transition ${
+          className={`h-10 w-full rounded-lg border bg-white pl-10 pr-10 text-sm text-brand-text placeholder-stone-400 outline-none transition ${
             error
               ? 'border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-100'
-              : 'border-slate-300 focus:border-[#1E4F91] focus:ring-2 focus:ring-[#1E4F91]/15'
+              : 'border-stone-300 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15'
           }`}
         />
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? `Hide ${label || 'password'}` : `Show ${label || 'password'}`}
-          className="absolute inset-y-0 right-0 flex items-center pr-3 text-[#64748B] transition-colors hover:text-[#172B4D]"
+          className="absolute inset-y-0 right-0 flex items-center pr-3 text-brand-muted transition-colors hover:text-brand-text"
         >
           <Icon name={visible ? 'eyeOff' : 'eye'} className="h-4 w-4" />
         </button>
@@ -152,25 +152,25 @@ export function PasswordStrengthChecklist({ password, showInvalid = false }) {
   const status = evaluatePassword(password);
   const strengthStyles = {
     Weak: { text: 'text-red-600', bar: 'bg-red-500', width: 'w-1/3' },
-    Medium: { text: 'text-amber-600', bar: 'bg-amber-500', width: 'w-2/3' },
+    Medium: { text: 'text-mist-600', bar: 'bg-mist-500', width: 'w-2/3' },
     Strong: { text: 'text-emerald-600', bar: 'bg-emerald-600', width: 'w-full' },
   };
   const currentStyle = status.strength ? strengthStyles[status.strength] : null;
 
   return (
-    <div className="mt-2 rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2.5">
+    <div className="mt-2 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2.5">
       {/* Strength Indicator */}
       <div className="mb-2">
         <div className="mb-1 flex items-center justify-between text-[11px]">
-          <span className="font-medium text-[#64748B]">Password strength</span>
+          <span className="font-medium text-brand-muted">Password strength</span>
           <span
             data-testid="password-strength-label"
-            className={`font-semibold ${currentStyle ? currentStyle.text : 'text-slate-400'}`}
+            className={`font-semibold ${currentStyle ? currentStyle.text : 'text-stone-400'}`}
           >
             {status.strength || 'Not entered'}
           </span>
         </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-200">
           <div
             className={`h-full rounded-full transition-all duration-200 ${
               currentStyle ? `${currentStyle.bar} ${currentStyle.width}` : 'w-0'
@@ -194,7 +194,7 @@ export function PasswordStrengthChecklist({ password, showInvalid = false }) {
                   ? 'font-medium text-emerald-700'
                   : isError
                   ? 'font-medium text-red-600'
-                  : 'text-[#64748B]'
+                  : 'text-brand-muted'
               }`}
             >
               {met ? (
@@ -202,7 +202,7 @@ export function PasswordStrengthChecklist({ password, showInvalid = false }) {
               ) : isError ? (
                 <Icon name="alert" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" />
               ) : (
-                <Icon name="circle" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <Icon name="circle" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-stone-400" />
               )}
               <span>{label}</span>
             </li>
@@ -245,7 +245,7 @@ export function AlertBanner({ tone = 'error', children }) {
   const styles = {
     error: 'border-red-200 bg-red-50 text-red-700',
     success: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-    info: 'border-blue-200 bg-blue-50 text-[#163B70]',
+    info: 'border-berry-200 bg-berry-50 text-brand-dark',
   };
   const iconName = tone === 'success' ? 'checkCircle' : 'alert';
   return (
@@ -259,11 +259,11 @@ export function AlertBanner({ tone = 'error', children }) {
   );
 }
 
-export function PrimaryButton({ loading = false, loadingText = 'Please wait...', children, disabled, ...props }) {
+export function PrimaryButton({ dashboard = false, loading = false, loadingText = 'Please wait...', children, disabled, ...props }) {
   return (
     <button
       disabled={disabled || loading}
-      className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#1E4F91] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#163B70] focus:outline-none focus:ring-2 focus:ring-[#3478C5] focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-65"
+      className={`auth-primary flex h-10 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold text-white transition-colors focus:outline-none focus:ring-2 ${dashboard ? 'dashboard-action focus:ring-cyan-700' : 'bg-brand-accent hover:bg-blue-700 focus:ring-brand-accent'} focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-65`}
       {...props}
     >
       {loading && <Icon name="loader" className="h-4 w-4 animate-spin" />}

@@ -118,7 +118,6 @@ const requirementCandidateSchema = new mongoose.Schema(
     category: {
       type: String,
       enum: ['Functional', 'Non-Functional'],
-      default: 'Functional',
     },
     actor: {
       type: String,
@@ -198,6 +197,13 @@ const requirementCandidateSchema = new mongoose.Schema(
       maxlength: 500,
       default: '',
     },
+    clarificationReplies: [{
+      author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+      name: String,
+      text: { type: String, trim: true, required: true, maxlength: 2000 },
+      sharedAt: { type: Date, required: true },
+      sentAt: { type: Date, default: Date.now },
+    }],
     sharedWithClient: {
       type: Boolean,
       default: false,

@@ -109,12 +109,13 @@ export default function LoginPage() {
   return (
     <AuthShell
       activeTab="login"
+      scrollableRight
       title="Sign In to Your Account"
       subtitle="Continue to manage your requirements and projects."
       footer={
         <>
           Don&apos;t have an account?{' '}
-          <Link to="/register" className="font-semibold text-[#1E4F91] hover:text-[#163B70] hover:underline">
+          <Link to="/register" className="font-semibold text-brand-primary hover:text-brand-dark hover:underline">
             Sign Up
           </Link>
         </>
@@ -155,13 +156,13 @@ export default function LoginPage() {
         />
 
         <div className="flex items-center justify-between pt-0.5">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#172B4D]">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-brand-text">
             <input
               type="checkbox"
               checked={form.rememberMe}
               disabled={loading}
               onChange={(e) => setForm((f) => ({ ...f, rememberMe: e.target.checked }))}
-              className="h-4 w-4 rounded border-slate-300 text-[#1E4F91] accent-[#1E4F91] focus:ring-[#3478C5]"
+              className="h-4 w-4 rounded border-stone-300 text-brand-primary accent-brand-primary focus:ring-brand-accent"
             />
             <span>Remember me</span>
           </label>
@@ -169,7 +170,7 @@ export default function LoginPage() {
           <Link
             to="/forgot-password"
             state={{ email: form.email.trim() }}
-            className="text-xs font-semibold text-[#1E4F91] transition-colors hover:text-[#163B70] hover:underline"
+            className="text-xs font-semibold text-brand-primary transition-colors hover:text-brand-dark hover:underline"
           >
             Forgot password?
           </Link>

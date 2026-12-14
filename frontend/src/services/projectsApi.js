@@ -1,8 +1,11 @@
+import { peekRead, readOnce } from '../api/workspaceCache';
 import api from '../api/client';
 
-export async function listProjects() {
-  const { data } = await api.get('/projects');
-  return data;
+export const cachedProjects = () => peekRead('projects')?.projects;
+
+export function listProjects() {
+  return readOnce('projects', () =>
+    api.get('/projects', { params: { overview: true } }).then(r => r.data), 30000);
 }
 
 export async function getProjectDetails(projectId) {
@@ -49,8 +52,9 @@ export async function revokeProjectInvitation(projectId) {
 
 export async function listProjectFiles(projectId, category = '') {
   const params = category && category !== 'all' ? { category } : undefined;
-  const { data } = await api.get(`/projects/${encodeURIComponent(projectId)}/files`, { params });
-  return data;
+  const url = `/projects/${encodeURIComponent(projectId)}/files`;
+  return readOnce([url, params?.category], () => api.get(url, { params }).then(r => r.data), 12000,
+    data => data.files.every(f => ['Completed', 'Needs Review', 'Failed'].includes(f.processingStatus)));
 }
 
 export async function uploadProjectFiles(projectId, items, onUploadProgress) {
@@ -76,11 +80,13 @@ export async function uploadProjectFiles(projectId, items, onUploadProgress) {
 }
 
 export async function fetchProjectFilePreviewBlob(projectId, fileId) {
-  const response = await api.get(
-    `/projects/${encodeURIComponent(projectId)}/files/${encodeURIComponent(fileId)}/preview`,
-    { responseType: 'blob', timeout: 30000 }
-  );
-  return response.data;
+  return readOnce(['fetchProjectFilePreviewBlob', projectId, fileId], async () => {
+    const response = await api.get(
+      `/projects/${encodeURIComponent(projectId)}/files/${encodeURIComponent(fileId)}/preview`,
+      { responseType: 'blob', timeout: 30000 }
+    );
+    return response.data;
+  });
 }
 
 export async function downloadProjectFile(projectId, fileId, fallbackName = 'download') {
@@ -113,10 +119,12 @@ export async function getProjectFileStatus(projectId, fileId) {
 }
 
 export async function getProjectFileExtraction(projectId, fileId) {
-  const { data } = await api.get(
-    `/projects/${encodeURIComponent(projectId)}/files/${encodeURIComponent(fileId)}/extraction`
-  );
-  return data;
+  return readOnce(['getProjectFileExtraction', projectId, fileId], async () => {
+    const { data } = await api.get(
+      `/projects/${encodeURIComponent(projectId)}/files/${encodeURIComponent(fileId)}/extraction`
+    );
+    return data;
+  });
 }
 
 export async function retryProjectFileProcessing(projectId, fileId) {

@@ -59,7 +59,9 @@ export default function ClientLoginPage({ previewMode = false }) {
       });
       await refreshUser();
       notify.success('Sign In Successful', 'Welcome back to SpecPilot.');
-      navigate('/client/dashboard/overview', { replace: true });
+      const project = location.state?.project;
+      navigate(project ? '/client/dashboard/project?project=' + encodeURIComponent(project)
+        : '/client/dashboard/overview', { replace: true });
     } catch (err) {
       const normalized = normalizeApiError(err);
       notify.error('Sign In Failed', normalized.message);
@@ -88,7 +90,7 @@ export default function ClientLoginPage({ previewMode = false }) {
   return (
     <div>
       {isDevPreview && (
-        <div className="border-b border-blue-200 bg-[#163B70] px-4 py-2 text-center text-xs font-medium text-blue-100">
+        <div className="border-b border-berry-200 bg-brand-dark px-4 py-2 text-center text-xs font-medium text-berry-100">
           DEV Preview Mode &bull; Isolated Client Sign In UI
         </div>
       )}
@@ -98,7 +100,7 @@ export default function ClientLoginPage({ previewMode = false }) {
         subtitle="Access your assigned project workspace, documents, and shared requirements."
         badge="Client Portal"
         footer={
-          <p className="text-xs leading-relaxed text-[#64748B]">
+          <p className="text-xs leading-relaxed text-brand-muted">
             Client access is by Manager invitation only. Check your email for an invitation link if you have not activated your account yet.
           </p>
         }
@@ -137,13 +139,13 @@ export default function ClientLoginPage({ previewMode = false }) {
           />
 
           <div className="flex items-center justify-between pt-0.5">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#172B4D]">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-brand-text">
               <input
                 type="checkbox"
                 checked={form.rememberMe}
                 disabled={loading}
                 onChange={(e) => setForm((f) => ({ ...f, rememberMe: e.target.checked }))}
-                className="h-4 w-4 rounded border-slate-300 text-[#1E4F91] accent-[#1E4F91] focus:ring-[#3478C5]"
+                className="h-4 w-4 rounded border-stone-300 text-brand-primary accent-brand-primary focus:ring-brand-accent"
               />
               <span>Remember me</span>
             </label>
@@ -151,7 +153,7 @@ export default function ClientLoginPage({ previewMode = false }) {
             <button
               type="button"
               onClick={handleForgotClick}
-              className="text-xs font-semibold text-[#1E4F91] transition-colors hover:text-[#163B70] hover:underline"
+              className="text-xs font-semibold text-brand-primary transition-colors hover:text-brand-dark hover:underline"
             >
               Forgot password?
             </button>

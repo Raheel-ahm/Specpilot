@@ -1,3 +1,4 @@
+import WorkspaceLoader from '../../components/WorkspaceLoader';
 import { useEffect, useRef, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import Icon from '../../components/icons';
@@ -61,24 +62,24 @@ function formatDate(iso) {
 
 const KIND_BADGE = {
   PDF: 'bg-red-50 text-red-700 border-red-200',
-  DOCX: 'bg-blue-50 text-[#1E4F91] border-blue-200',
+  DOCX: 'bg-berry-50 text-brand-primary border-berry-200',
   XLSX: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   XLS: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  CSV: 'bg-slate-100 text-[#172B4D] border-slate-200',
-  TXT: 'bg-slate-100 text-[#172B4D] border-slate-200',
-  Image: 'bg-sky-50 text-[#163B70] border-sky-200',
+  CSV: 'bg-stone-100 text-brand-text border-stone-200',
+  TXT: 'bg-stone-100 text-brand-text border-stone-200',
+  Image: 'bg-berry-50 text-brand-dark border-berry-200',
 };
 
 const PROCESSING_BADGE = {
-  Uploaded: 'bg-slate-100 text-[#172B4D] border-slate-200',
-  Queued: 'bg-amber-50 text-amber-700 border-amber-200',
-  Extracting: 'bg-blue-50 text-[#1E4F91] border-blue-200',
-  'OCR Processing': 'bg-blue-50 text-[#1E4F91] border-blue-200',
+  Uploaded: 'bg-stone-100 text-brand-text border-stone-200',
+  Queued: 'bg-mist-50 text-mist-700 border-mist-200',
+  Extracting: 'bg-berry-50 text-brand-primary border-berry-200',
+  'OCR Processing': 'bg-berry-50 text-brand-primary border-berry-200',
   Completed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  'Needs Review': 'bg-amber-50 text-amber-800 border-amber-300',
+  'Needs Review': 'bg-mist-50 text-mist-800 border-mist-300',
   Failed: 'bg-red-50 text-red-700 border-red-200',
-  'Pending Processing': 'bg-amber-50 text-amber-700 border-amber-200',
-  Processing: 'bg-blue-50 text-[#1E4F91] border-blue-200',
+  'Pending Processing': 'bg-mist-50 text-mist-700 border-mist-200',
+  Processing: 'bg-berry-50 text-brand-primary border-berry-200',
   Processed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
 };
 
@@ -150,10 +151,11 @@ export default function ClientDocumentsPage() {
     const hasActiveJobs = files.some((f) => ACTIVE_PROCESSING_STATUSES.includes(f.processingStatus));
     if (!hasActiveJobs) return undefined;
 
+    let current = true;
     const timer = setInterval(async () => {
       try {
         const data = await listProjectFiles(activeProject.projectId);
-        if (Array.isArray(data?.files)) {
+        if (current && Array.isArray(data?.files)) {
           setFiles(data.files);
         }
       } catch {
@@ -161,7 +163,7 @@ export default function ClientDocumentsPage() {
       }
     }, 2500);
 
-    return () => clearInterval(timer);
+    return () => { current = false; clearInterval(timer); };
   }, [isDevPreview, activeProject?.projectId, files, setFiles, notify, refreshNotifications]);
 
   // Load authenticated GridFS image thumbnails cleanly via cookies (never exposed publicly)
@@ -443,19 +445,19 @@ export default function ClientDocumentsPage() {
   return (
     <div className="space-y-6">
       {isDevPreview && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-xs text-[#163B70]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-berry-200 bg-berry-50/70 px-4 py-3 text-xs text-brand-dark">
           <div className="flex items-start gap-2.5">
-            <Icon name="info" className="mt-0.5 h-4 w-4 shrink-0 text-[#1E4F91]" />
+            <Icon name="info" className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" />
             <p>
               <strong>DEV UI Preview:</strong> Upload requirement documents or visual references using isolated local fixtures.
             </p>
           </div>
-          <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 text-[11px] font-semibold text-[#1E4F91]">
+          <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 text-[11px] font-semibold text-brand-primary">
             <input
               type="checkbox"
               checked={simulateFailure}
               onChange={(e) => setSimulateFailure(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-slate-300 accent-[#1E4F91]"
+              className="h-3.5 w-3.5 rounded border-stone-300 accent-brand-primary"
             />
             <span>Test upload failure state</span>
           </label>
@@ -463,18 +465,18 @@ export default function ClientDocumentsPage() {
       )}
 
       {/* Drag-and-Drop Upload Area */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-[#172B4D]">Upload Documents &amp; Images</h2>
-            <p className="mt-0.5 text-xs text-[#64748B]">
+            <h2 className="text-sm font-bold text-brand-text">Upload Documents &amp; Images</h2>
+            <p className="mt-0.5 text-xs text-brand-muted">
               Attach requirement briefs, spreadsheets, scanned PDFs, diagrams, screenshots, or whiteboard photos (max 10 MB per file).
             </p>
           </div>
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#1E4F91] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#163B70]"
+            className="inline-flex h-9 items-center gap-2 rounded-lg dashboard-action px-4 text-xs font-semibold text-white transition-colors"
           >
             <Icon name="upload" className="h-4 w-4" />
             <span>Browse Files</span>
@@ -495,20 +497,20 @@ export default function ClientDocumentsPage() {
           onClick={() => inputRef.current?.click()}
           className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-9 text-center transition-colors ${
             dragging
-              ? 'border-[#1E4F91] bg-blue-50/70'
-              : 'border-slate-300 bg-[#F8FAFC] hover:border-[#3478C5] hover:bg-blue-50/30'
+              ? 'border-brand-primary bg-berry-50/70'
+              : 'border-stone-300 bg-stone-50 hover:border-brand-accent hover:bg-berry-50/30'
           }`}
         >
-          <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#1E4F91] ring-1 ring-slate-200">
+          <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-white text-brand-primary ring-1 ring-stone-200">
             <Icon name="upload" className="h-5 w-5" />
           </span>
-          <p className="text-sm font-semibold text-[#172B4D]">
+          <p className="text-sm font-semibold text-brand-text">
             Drag and drop files here, or click to browse
           </p>
-          <p className="mt-1 text-xs text-[#64748B]">
+          <p className="mt-1 text-xs text-brand-muted">
             Supported: PDF (digital &amp; scanned), DOCX, XLSX, XLS, TXT, CSV, PNG, JPG, JPEG, TIFF, BMP &bull; Multiple files allowed
           </p>
-          <p className="mt-1 text-[11px] text-slate-400">
+          <p className="mt-1 text-[11px] text-stone-400">
             Have a legacy .doc file? Please convert it to .docx before uploading.
           </p>
           <input
@@ -533,16 +535,16 @@ export default function ClientDocumentsPage() {
 
         {/* Staged Queue Before Upload */}
         {staged.length > 0 && (
-          <div className="mt-5 space-y-3 border-t border-slate-100 pt-5">
+          <div className="mt-5 space-y-3 border-t border-stone-100 pt-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wide text-[#64748B]">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-brand-muted">
                 Selected Files ({staged.length}) — Add Optional Context Before Uploading
               </h3>
               <button
                 type="button"
                 disabled={uploading}
                 onClick={() => runUpload()}
-                className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#1E4F91] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#163B70] disabled:opacity-60"
+                className="inline-flex h-9 items-center gap-2 rounded-lg dashboard-action px-4 text-xs font-semibold text-white transition-colors disabled:opacity-60"
               >
                 <Icon name={uploading ? 'loader' : 'upload'} className={`h-3.5 w-3.5 ${uploading ? 'animate-spin' : ''}`} />
                 <span>{uploading ? 'Uploading...' : `Upload ${staged.length} File${staged.length > 1 ? 's' : ''}`}</span>
@@ -551,19 +553,19 @@ export default function ClientDocumentsPage() {
 
             <div className="space-y-3">
               {staged.map((item) => (
-                <div key={item.id} className="rounded-lg border border-slate-200 bg-[#F8FAFC] p-3.5">
+                <div key={item.id} className="rounded-lg border border-stone-200 bg-stone-50 p-3.5">
                   <div className="flex flex-wrap items-start gap-3">
                     {item.previewUrl ? (
                       <button
                         type="button"
                         onClick={() => setPreviewImage({ name: item.name, url: item.previewUrl, description: item.description })}
-                        className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white"
+                        className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-stone-200 bg-white"
                         title="Preview image"
                       >
                         <img src={item.previewUrl} alt={item.name} className="h-full w-full object-cover" />
                       </button>
                     ) : (
-                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#1E4F91]">
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-white text-brand-primary">
                         <Icon name={item.category === 'image' ? 'image' : 'file'} className="h-5 w-5" />
                       </span>
                     )}
@@ -571,7 +573,7 @@ export default function ClientDocumentsPage() {
                     <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          <p className="truncate text-sm font-semibold text-[#172B4D]">{item.name}</p>
+                          <p className="truncate text-sm font-semibold text-brand-text">{item.name}</p>
                           <span
                             className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
                               KIND_BADGE[item.kind] || KIND_BADGE.TXT
@@ -579,7 +581,7 @@ export default function ClientDocumentsPage() {
                           >
                             {item.kind}
                           </span>
-                          <span className="text-xs text-[#64748B]">{formatSize(item.size)}</span>
+                          <span className="text-xs text-brand-muted">{formatSize(item.size)}</span>
                         </div>
 
                         <div className="flex items-center gap-1.5">
@@ -588,7 +590,7 @@ export default function ClientDocumentsPage() {
                               type="button"
                               disabled={uploading}
                               onClick={() => runUpload([item.id])}
-                              className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold text-[#1E4F91] hover:bg-blue-100"
+                              className="rounded-md bg-berry-50 px-2.5 py-1 text-xs font-semibold text-brand-primary hover:bg-berry-100"
                             >
                               Retry
                             </button>
@@ -598,7 +600,7 @@ export default function ClientDocumentsPage() {
                             disabled={item.status === 'uploading'}
                             onClick={() => removeStaged(item.id)}
                             aria-label={`Remove ${item.name}`}
-                            className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                            className="rounded-md p-1.5 text-stone-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
                           >
                             <Icon name="x" className="h-4 w-4" />
                           </button>
@@ -611,18 +613,18 @@ export default function ClientDocumentsPage() {
                         disabled={item.status === 'uploading'}
                         onChange={(e) => updateStagedDescription(item.id, e.target.value)}
                         placeholder="Add short description or context (e.g., requirement spreadsheet, scanned SRS, workflow sketch)..."
-                        className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-[#172B4D] placeholder-[#94A3B8] outline-none focus:border-[#1E4F91] focus:ring-2 focus:ring-[#1E4F91]/15"
+                        className="h-9 w-full rounded-lg border border-stone-300 bg-white px-3 text-xs text-brand-text placeholder-stone-400 outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"
                       />
 
                       {item.status === 'uploading' && (
                         <div>
-                          <div className="mb-1 flex justify-between text-[11px] font-medium text-[#1E4F91]">
+                          <div className="mb-1 flex justify-between text-[11px] font-medium text-brand-primary">
                             <span>Uploading to GridFS...</span>
                             <span>{item.progress}%</span>
                           </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-200">
                             <div
-                              className="h-full rounded-full bg-[#1E4F91] transition-all duration-200"
+                              className="h-full rounded-full bg-[var(--review-approved)] transition-all duration-200"
                               style={{ width: `${item.progress}%` }}
                             />
                           </div>
@@ -645,15 +647,15 @@ export default function ClientDocumentsPage() {
       </section>
 
       {/* Uploaded Files List */}
-      <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
+      <section className="rounded-xl border border-stone-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 px-6 py-4">
           <div>
-            <h3 className="text-sm font-bold text-[#172B4D]">Uploaded Files ({files.length})</h3>
-            <p className="mt-0.5 text-xs text-[#64748B]">
+            <h3 className="text-sm font-bold text-brand-text">Uploaded Files ({files.length})</h3>
+            <p className="mt-0.5 text-xs text-brand-muted">
               Documents and requirement images stored &amp; processed for {activeProject?.projectId}
             </p>
           </div>
-          <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-[#F4F6F9] p-1 text-xs">
+          <div className="flex items-center gap-1 rounded-lg border border-stone-200 bg-brand-bg p-1 text-xs">
             {[
               ['all', `All (${files.length})`],
               ['document', `Documents (${files.filter((f) => f.category === 'document').length})`],
@@ -664,7 +666,7 @@ export default function ClientDocumentsPage() {
                 type="button"
                 onClick={() => setFilter(key)}
                 className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
-                  filter === key ? 'bg-white text-[#1E4F91] shadow-sm' : 'text-[#64748B] hover:text-[#172B4D]'
+                  filter === key ? 'bg-white text-brand-primary shadow-sm' : 'text-brand-muted hover:text-brand-text'
                 }`}
               >
                 {label}
@@ -674,22 +676,19 @@ export default function ClientDocumentsPage() {
         </div>
 
         {loadingProjectFiles ? (
-          <div className="flex flex-col items-center justify-center px-6 py-12 text-[#64748B]">
-            <Icon name="loader" className="h-5 w-5 animate-spin text-[#1E4F91]" />
-            <p className="mt-2 text-xs font-medium">Loading project files...</p>
-          </div>
+          <WorkspaceLoader compact label="Loading project files" />
         ) : visibleFiles.length === 0 ? (
           <div className="px-6 py-12 text-center">
-            <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#F4F6F9] text-[#64748B]">
+            <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-brand-bg text-brand-muted">
               <Icon name="file" className="h-5 w-5" />
             </span>
-            <p className="text-sm font-semibold text-[#172B4D]">No files in this view</p>
-            <p className="mt-1 text-xs text-[#64748B]">
+            <p className="text-sm font-semibold text-brand-text">No files in this view</p>
+            <p className="mt-1 text-xs text-brand-muted">
               Use the upload area above to add requirement documents, spreadsheets, or reference images.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-stone-100">
             {visibleFiles.map((item) => {
               const resolvedPreview = getResolvedPreviewUrl(item);
               const statusLabel = item.processingStatus || 'Uploaded';
@@ -698,7 +697,7 @@ export default function ClientDocumentsPage() {
               return (
                 <div
                   key={item.id}
-                  className="flex flex-wrap items-center gap-4 px-6 py-4 transition-colors hover:bg-[#F8FAFC]"
+                  className="flex flex-wrap items-center gap-4 px-6 py-4 transition-colors hover:bg-stone-50"
                 >
                   {item.category === 'image' && resolvedPreview ? (
                     <button
@@ -711,20 +710,20 @@ export default function ClientDocumentsPage() {
                           dimensions: item.imageDimensions,
                         })
                       }
-                      className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white transition hover:border-[#1E4F91]"
+                      className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-stone-200 bg-white transition hover:border-brand-primary"
                       title="Click to preview image"
                     >
                       <img src={resolvedPreview} alt={item.name} className="h-full w-full object-cover" />
                     </button>
                   ) : (
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-[#F4F6F9] text-[#1E4F91]">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-brand-bg text-brand-primary">
                       <Icon name={item.category === 'image' ? 'image' : 'file'} className="h-5 w-5" />
                     </span>
                   )}
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-sm font-semibold text-[#172B4D]">{item.name}</p>
+                      <p className="truncate text-sm font-semibold text-brand-text">{item.name}</p>
                       <span
                         className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
                           KIND_BADGE[item.kind] || KIND_BADGE.TXT
@@ -742,7 +741,7 @@ export default function ClientDocumentsPage() {
                       </span>
                     </div>
                     {item.description && (
-                      <p className="mt-0.5 text-xs text-[#64748B]">{item.description}</p>
+                      <p className="mt-0.5 text-xs text-brand-muted">{item.description}</p>
                     )}
                     {statusLabel === 'Failed' && item.processingError && (
                       <p className="mt-1 flex items-center gap-1 text-xs font-medium text-red-600">
@@ -750,7 +749,7 @@ export default function ClientDocumentsPage() {
                         <span>{item.processingError}</span>
                       </p>
                     )}
-                    <p className="mt-1 text-[11px] text-slate-400">
+                    <p className="mt-1 text-[11px] text-stone-400">
                       {formatSize(item.size)}
                       {item.imageDimensions?.width
                         ? ` · ${item.imageDimensions.width}×${item.imageDimensions.height}px`
@@ -768,7 +767,7 @@ export default function ClientDocumentsPage() {
                         type="button"
                         disabled={retryingId === item.id}
                         onClick={() => handleRetryProcessing(item)}
-                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 text-xs font-semibold text-[#1E4F91] hover:bg-blue-100 disabled:opacity-50"
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-berry-200 bg-berry-50 px-2.5 text-xs font-semibold text-brand-primary hover:bg-berry-100 disabled:opacity-50"
                       >
                         <Icon
                           name={retryingId === item.id ? 'loader' : 'refresh'}
@@ -788,7 +787,7 @@ export default function ClientDocumentsPage() {
                             dimensions: item.imageDimensions,
                           })
                         }
-                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-[#1E4F91] hover:bg-blue-50"
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-semibold text-brand-primary hover:bg-berry-50"
                       >
                         <Icon name="eye" className="h-3.5 w-3.5" />
                         <span>Preview</span>
@@ -799,7 +798,7 @@ export default function ClientDocumentsPage() {
                       disabled={downloadingId === item.id}
                       onClick={() => handleDownload(item)}
                       title="Download file"
-                      className="rounded-lg border border-slate-200 bg-white p-2 text-[#64748B] hover:bg-[#F4F6F9] hover:text-[#172B4D] disabled:opacity-50"
+                      className="rounded-lg border border-stone-200 bg-white p-2 text-brand-muted hover:bg-brand-bg hover:text-brand-text disabled:opacity-50"
                     >
                       <Icon
                         name={downloadingId === item.id ? 'loader' : 'download'}
@@ -810,7 +809,7 @@ export default function ClientDocumentsPage() {
                       type="button"
                       onClick={() => setDeleteTarget(item)}
                       title="Delete file"
-                      className="rounded-lg border border-slate-200 bg-white p-2 text-[#64748B] hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                      className="rounded-lg border border-stone-200 bg-white p-2 text-brand-muted hover:border-red-200 hover:bg-red-50 hover:text-red-600"
                     >
                       <Icon name="trash" className="h-3.5 w-3.5" />
                     </button>
@@ -825,36 +824,36 @@ export default function ClientDocumentsPage() {
       {/* Image Preview Modal */}
       {previewImage && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#172B4D]/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/10 p-4"
           onClick={() => setPreviewImage(null)}
         >
           <div
             role="dialog"
             aria-modal="true"
-            className="w-full max-w-2xl overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl"
+            className="w-full max-w-2xl overflow-hidden rounded-xl border border-stone-200 bg-white shadow-[0_8px_24px_rgba(28,25,23,0.12)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+            <div className="flex items-center justify-between border-b border-stone-100 px-5 py-3.5">
               <div className="min-w-0">
-                <h3 className="truncate text-sm font-bold text-[#172B4D]">{previewImage.name}</h3>
+                <h3 className="truncate text-sm font-bold text-brand-text">{previewImage.name}</h3>
                 {previewImage.description && (
-                  <p className="mt-0.5 truncate text-xs text-[#64748B]">{previewImage.description}</p>
+                  <p className="mt-0.5 truncate text-xs text-brand-muted">{previewImage.description}</p>
                 )}
               </div>
               <button
                 type="button"
                 onClick={() => setPreviewImage(null)}
                 aria-label="Close preview"
-                className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-[#172B4D]"
+                className="rounded-md p-1.5 text-stone-400 hover:bg-stone-100 hover:text-brand-text"
               >
                 <Icon name="x" className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex max-h-[70vh] items-center justify-center bg-[#F4F6F9] p-4">
+            <div className="flex max-h-[70vh] items-center justify-center bg-brand-bg p-4">
               <img
                 src={previewImage.url}
                 alt={previewImage.name}
-                className="max-h-[62vh] max-w-full rounded-lg border border-slate-200 bg-white object-contain"
+                className="max-h-[62vh] max-w-full rounded-lg border border-stone-200 bg-white object-contain"
               />
             </div>
           </div>
@@ -864,13 +863,13 @@ export default function ClientDocumentsPage() {
       {/* Delete Confirmation Modal */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#172B4D]/45 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/10 p-4"
           onClick={() => !deleting && setDeleteTarget(null)}
         >
           <div
             role="dialog"
             aria-modal="true"
-            className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl"
+            className="w-full max-w-sm rounded-xl border border-stone-200 bg-white p-5 shadow-[0_8px_24px_rgba(28,25,23,0.12)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3">
@@ -878,8 +877,8 @@ export default function ClientDocumentsPage() {
                 <Icon name="trash" className="h-4 w-4" />
               </span>
               <div>
-                <h3 className="text-sm font-bold text-[#172B4D]">Delete File?</h3>
-                <p className="mt-1 text-xs leading-relaxed text-[#64748B]">
+                <h3 className="text-sm font-bold text-brand-text">Delete File?</h3>
+                <p className="mt-1 text-xs leading-relaxed text-brand-muted">
                   Are you sure you want to permanently remove <strong>{deleteTarget.name}</strong> and its extracted content?
                 </p>
               </div>
@@ -889,7 +888,7 @@ export default function ClientDocumentsPage() {
                 type="button"
                 disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
-                className="h-9 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-[#64748B] hover:bg-[#F4F6F9]"
+                className="h-9 rounded-lg border border-stone-300 bg-white px-3.5 text-xs font-semibold text-brand-muted hover:bg-brand-bg"
               >
                 Cancel
               </button>

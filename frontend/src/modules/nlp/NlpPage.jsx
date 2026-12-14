@@ -12,7 +12,7 @@ function Highlight({ text, words }) {
   const re = new RegExp(`\\b(${words.map((w) => w.replace(/[/]/g, '\\/')).join('|')})\\b`, 'gi');
   return text.split(re).map((part, i) =>
     words.some((w) => w.toLowerCase() === part.toLowerCase()) ? (
-      <mark key={i} className="rounded bg-amber-100 px-0.5 text-amber-900">{part}</mark>
+      <mark key={i} className="rounded bg-mist-100 px-0.5 text-mist-900">{part}</mark>
     ) : (
       part
     )
@@ -85,13 +85,13 @@ export default function NlpPage() {
 
       <Card className="mb-6 p-4">
         <div className="mb-3 flex items-center justify-between">
-          <p className="text-sm font-medium text-slate-900">Sources</p>
+          <p className="text-sm font-medium text-stone-900">Sources</p>
           <Button size="sm" icon="play" onClick={run} disabled={!selected.length || running}>
             {running ? 'Analysing...' : 'Run analysis'}
           </Button>
         </div>
         {sources.length === 0 ? (
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-stone-500">
             No sources yet. Upload a document or approve a consultation transcript first.
           </p>
         ) : (
@@ -102,7 +102,7 @@ export default function NlpPage() {
                 onClick={() => toggle(s.id)}
                 className={cx(
                   'flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition',
-                  selected.includes(s.id) ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 text-slate-600 hover:border-slate-300'
+                  selected.includes(s.id) ? 'border-brand-primary bg-berry-50 text-brand-text' : 'border-stone-200 text-stone-600 hover:border-stone-300'
                 )}
               >
                 <Icon name={selected.includes(s.id) ? 'check' : 'file'} className="h-3.5 w-3.5" />
@@ -129,7 +129,7 @@ export default function NlpPage() {
             />
           </div>
 
-          <div className="mb-3 flex gap-1 border-b border-slate-200">
+          <div className="mb-3 flex gap-1 border-b border-stone-200">
             {[
               ['all', 'All'],
               ['vague', 'Vague'],
@@ -141,7 +141,7 @@ export default function NlpPage() {
                 onClick={() => setFilter(k)}
                 className={cx(
                   '-mb-px border-b-2 px-3 py-2 text-sm transition',
-                  filter === k ? 'border-slate-900 font-medium text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-700'
+                  filter === k ? 'border-stone-900 font-medium text-stone-900' : 'border-transparent text-stone-500 hover:text-stone-700'
                 )}
               >
                 {label}
@@ -149,13 +149,13 @@ export default function NlpPage() {
             ))}
           </div>
 
-          <Card className="divide-y divide-slate-100">
-            {shown.length === 0 && <p className="px-4 py-6 text-center text-sm text-slate-500">Nothing in this filter.</p>}
+          <Card className="divide-y divide-stone-100">
+            {shown.length === 0 && <p className="px-4 py-6 text-center text-sm text-stone-500">Nothing in this filter.</p>}
             {shown.map((s) => (
               <div key={s.index} className="flex gap-4 px-4 py-3">
-                <span className="w-6 shrink-0 pt-0.5 font-mono text-xs text-slate-400">{s.index + 1}</span>
+                <span className="w-6 shrink-0 pt-0.5 font-mono text-xs text-stone-400">{s.index + 1}</span>
                 <div className="min-w-0 flex-1">
-                  <p className={cx('text-sm leading-relaxed text-slate-800', s.duplicateOf !== undefined && 'text-slate-400 line-through')}>
+                  <p className={cx('text-sm leading-relaxed text-stone-800', s.duplicateOf !== undefined && 'text-stone-400 line-through')}>
                     <Highlight text={s.text} words={s.vague} />
                   </p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -177,7 +177,7 @@ export default function NlpPage() {
               </div>
             ))}
           </Card>
-          <p className="mt-3 text-xs text-slate-400">
+          <p className="mt-3 text-xs text-stone-400">
             Analysed {new Date(result.at).toLocaleString()}. Duplicates are skipped when sending to review.
           </p>
         </>

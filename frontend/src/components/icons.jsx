@@ -127,6 +127,12 @@ const paths = {
       <path d="M10 17l-5-5 5-5M5 12h11" />
     </>
   ),
+  clients: (
+    <>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 5 5v1" />
+    </>
+  ),
   user: (
     <>
       <circle cx="12" cy="8" r="4" />

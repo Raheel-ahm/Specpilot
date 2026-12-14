@@ -1,9 +1,11 @@
+import SharedRequirementDialog from './SharedRequirementDialog';
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import Icon from '../../components/icons';
 import { useNotification } from '../../components/NotificationProvider';
 import { normalizeApiError } from '../../api/client';
 import {
+  fetchClientSharedRequirements,
   markAllClientNotificationsRead,
   markClientNotificationRead,
 } from '../../services/clientApi';
@@ -27,9 +29,30 @@ function formatDate(iso) {
 }
 
 export default function ClientNotificationsPage() {
-  const { isDevPreview, notifications, setNotifications } = useOutletContext();
+  const { isDevPreview, notifications, setNotifications, requirements } = useOutletContext();
   const notify = useNotification();
   const [filter, setFilter] = useState('all');
+
+  const [selected, setSelected] = useState(null);
+  const [opening, setOpening] = useState(null);
+
+  async function openRequirement(item) {
+    setOpening(item.id);
+    try {
+      const { requirements } = await fetchClientSharedRequirements(item.projectId);
+      const req = requirements.find(r => r.id === item.requirementId);
+      if (!req) {
+        notify.error('Requirement unavailable', 'This requirement is no longer shared.');
+        return;
+      }
+      setSelected(req);
+      if (!item.read) markAsRead(item.id);
+    } catch (err) {
+      notify.error('Could not open requirement', normalizeApiError(err).message);
+    } finally {
+      setOpening(null);
+    }
+  }
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -66,10 +89,10 @@ export default function ClientNotificationsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-5 py-4 shadow-sm">
         <div>
-          <h2 className="text-sm font-bold text-[#172B4D]">Notifications</h2>
-          <p className="mt-0.5 text-xs text-[#64748B]">
+          <h2 className="text-sm font-bold text-brand-text">Notifications</h2>
+          <p className="mt-0.5 text-xs text-brand-muted">
             Project invitations, shared requirement updates, consultation status, and file activity.
           </p>
         </div>
@@ -77,7 +100,7 @@ export default function ClientNotificationsPage() {
           type="button"
           disabled={unreadCount === 0}
           onClick={markAllRead}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-[#1E4F91] transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-xs font-semibold text-brand-primary transition-colors hover:bg-berry-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Icon name="check" className="h-3.5 w-3.5" />
           <span>Mark all as read</span>
@@ -100,8 +123,8 @@ export default function ClientNotificationsPage() {
             onClick={() => setFilter(key)}
             className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
               filter === key
-                ? 'border-[#1E4F91] bg-[#1E4F91] text-white'
-                : 'border-slate-200 bg-white text-[#64748B] hover:border-slate-300 hover:text-[#172B4D]'
+                ? 'border-brand-primary bg-brand-primary text-white'
+                : 'border-stone-200 bg-white text-brand-muted hover:border-stone-300 hover:text-brand-text'
             }`}
           >
             {label}
@@ -110,50 +133,58 @@ export default function ClientNotificationsPage() {
       </div>
 
       {/* Notification List */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
         {visible.length === 0 ? (
           <div className="px-6 py-12 text-center">
-            <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#F4F6F9] text-[#64748B]">
+            <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-brand-bg text-brand-muted">
               <Icon name="bell" className="h-5 w-5" />
             </span>
-            <p className="text-sm font-semibold text-[#172B4D]">No notifications here</p>
-            <p className="mt-1 text-xs text-[#64748B]">You are all caught up for this category.</p>
+            <p className="text-sm font-semibold text-brand-text">No notifications here</p>
+            <p className="mt-1 text-xs text-brand-muted">You are all caught up for this category.</p>
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-stone-100">
             {visible.map((item) => {
+              const linked = item.category === 'requirements' && item.requirementId && item.projectId && !isDevPreview;
+              const current = linked && requirements.find(r => r.id === item.requirementId && r.projectId === item.projectId);
+              const clarify = current?.questions?.length && !current.reply;
               const meta = CATEGORY_META[item.category] || { label: 'Update', icon: 'bell' };
               return (
                 <li
+                  onClick={linked ? () => !opening && openRequirement(item) : undefined}
                   key={item.id}
-                  className={`flex flex-wrap items-start justify-between gap-3 px-5 py-4 transition-colors ${
-                    item.read ? 'bg-white' : 'bg-blue-50/35'
+                  className={`${linked ? "cursor-pointer hover:bg-stone-50" : ""} flex flex-wrap items-start justify-between gap-3 px-5 py-4 transition-colors ${
+                    item.read ? 'bg-white' : 'bg-berry-50/35'
                   }`}
                 >
                   <div className="flex min-w-0 flex-1 items-start gap-3">
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F4F6F9] text-[#1E4F91] ring-1 ring-slate-200/80">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-bg text-brand-primary ring-1 ring-stone-200/80">
                       <Icon name={meta.icon} className="h-4 w-4" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-bold text-[#172B4D]">{item.title}</p>
+                        <p className="text-sm font-bold text-brand-text">{linked ? (
+                          <button type="button" disabled={!!opening} className="text-left text-berry-800 hover:underline">
+                            {clarify ? 'Ambiguous requirement · Clarification needed' : item.title} · {opening === item.id ? 'Opening…' : 'Open requirement'}
+                          </button>
+                        ) : item.title}</p>
                         {!item.read && (
-                          <span className="h-2 w-2 rounded-full bg-[#1E4F91]" aria-label="Unread" />
+                          <span className="h-2 w-2 rounded-full bg-brand-primary" aria-label="Unread" />
                         )}
-                        <span className="rounded bg-[#F4F6F9] px-1.5 py-0.5 text-[10px] font-semibold text-[#64748B]">
+                        <span className="rounded bg-brand-bg px-1.5 py-0.5 text-[10px] font-semibold text-brand-muted">
                           {meta.label}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs leading-relaxed text-[#64748B]">{item.message}</p>
-                      <p className="mt-1 text-[11px] text-slate-400">{formatDate(item.timestamp)}</p>
+                      <p className="mt-1 text-xs leading-relaxed text-brand-muted">{clarify ? `${current.id} · ${current.questions[0]} Please send your clarification to the manager.` : item.message}</p>
+                      <p className="mt-1 text-[11px] text-stone-400">{formatDate(item.timestamp)}</p>
                     </div>
                   </div>
 
                   {!item.read && (
                     <button
                       type="button"
-                      onClick={() => markAsRead(item.id)}
-                      className="rounded-md px-2.5 py-1 text-xs font-semibold text-[#1E4F91] hover:bg-blue-50"
+                      onClick={e => { e.stopPropagation(); markAsRead(item.id); }}
+                      className="rounded-md px-2.5 py-1 text-xs font-semibold text-brand-primary hover:bg-berry-50"
                     >
                       Mark read
                     </button>
@@ -164,6 +195,7 @@ export default function ClientNotificationsPage() {
           </ul>
         )}
       </div>
+      {selected && <SharedRequirementDialog req={selected} onClose={() => setSelected(null)} />}
     </div>
   );
 }

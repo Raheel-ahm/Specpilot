@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 
 const SESSION_COOKIE = 'specpilot_session';
+const CLIENT_SESSION_COOKIE = 'specpilot_client_session';
 const RESET_COOKIE = 'specpilot_reset';
 const CLIENT_RESET_COOKIE = 'specpilot_client_reset';
 const CSRF_COOKIE = 'specpilot_csrf';
@@ -67,6 +68,28 @@ function setSessionCookie(res, token, rememberMe = false) {
 
 function clearSessionCookie(res) {
   res.clearCookie(SESSION_COOKIE, {
+    httpOnly: true,
+    secure: isProduction(),
+    sameSite: 'lax',
+    path: '/',
+  });
+}
+
+function setClientSessionCookie(res, token, rememberMe = false) {
+  const options = {
+    httpOnly: true,
+    secure: isProduction(),
+    sameSite: 'lax',
+    path: '/',
+  };
+  if (rememberMe) {
+    options.maxAge = REMEMBER_ME_MAX_AGE_MS;
+  }
+  res.cookie(CLIENT_SESSION_COOKIE, token, options);
+}
+
+function clearClientSessionCookie(res) {
+  res.clearCookie(CLIENT_SESSION_COOKIE, {
     httpOnly: true,
     secure: isProduction(),
     sameSite: 'lax',
@@ -221,6 +244,7 @@ function maskEmail(email) {
 
 module.exports = {
   SESSION_COOKIE,
+  CLIENT_SESSION_COOKIE,
   RESET_COOKIE,
   CLIENT_RESET_COOKIE,
   CSRF_COOKIE,
@@ -232,6 +256,8 @@ module.exports = {
   verifySessionToken,
   setSessionCookie,
   clearSessionCookie,
+  setClientSessionCookie,
+  clearClientSessionCookie,
   setCsrfCookie,
   signResetSessionCookie,
   verifyResetSessionCookie,

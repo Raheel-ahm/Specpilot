@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { clearWorkspaceCache, setWorkspaceIdentity } from '../api/workspaceCache';
+import { useLayoutEffect, createContext, useCallback, useContext, useEffect, useState } from 'react';
 import * as authApi from '../services/authApi';
 
 const AuthContext = createContext(null);
@@ -6,6 +7,19 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  useLayoutEffect(() => {
+    setWorkspaceIdentity(user);
+  }, [user]);
+
+  useEffect(() => {
+    window.addEventListener('focus', clearWorkspaceCache);
+    window.addEventListener('pagehide', clearWorkspaceCache);
+    return () => {
+      window.removeEventListener('focus', clearWorkspaceCache);
+      window.removeEventListener('pagehide', clearWorkspaceCache);
+    };
+  }, []);
 
   const refreshUser = useCallback(async () => {
     try {

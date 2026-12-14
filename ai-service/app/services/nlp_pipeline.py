@@ -95,25 +95,6 @@ _PHRASAL_VERB_PAIRS = {
     ("carry", "out"),
 }
 
-_PERF_VERBS = {"respond", "load", "render", "process", "complete", "execute", "handle", "serve", "return", "scale"}
-_PERF_SPEED_RE = re.compile(
-    r"\b(?:quickly|fast|rapidly|immediately|promptly|efficiently|efficient|real[\s-]?time|as soon as possible|high throughput|low latency)\b",
-    re.IGNORECASE,
-)
-_PERF_TIME_BOUND_RE = re.compile(
-    r"\b(?:within|under|less than|at most|no more than|<=?)\s+\d+(?:\.\d+)?\s*(?:ms|millisecond|milliseconds|sec|secs|second|seconds|min|mins|minute|minutes)\b",
-    re.IGNORECASE,
-)
-_USABILITY_RE = re.compile(
-    r"\b(?:user[\s-]?friendly|easy to use|intuitive|usability|wcag|accessibility|accessible|minimal training|responsive design)\b",
-    re.IGNORECASE,
-)
-_NFR_QUALITY_RE = re.compile(
-    r"\b(?:non-functional|performance|latency|response time|load time|uptime|availability|99\.\d+%|scalability|scalable|throughput|concurrent (?:users|sessions|requests)|fault[\s-]?tolerant|disaster recovery|reliable|reliability|maintainability|portability|interoperability|bcrypt|encrypt(?:ed|ion)?|tls\s*1\.\d|https|ssl|unauthorized access|role-based access|access control|sql injection|xss|csrf|gdpr|hipaa|iso\s*\d+|ieee\s*\d+)\b",
-    re.IGNORECASE,
-)
-
-
 def _clean_ocr_artifacts(text: str) -> str:
     """
     Safely clean leading list numbering and obvious OCR punctuation/symbol artifacts
@@ -149,55 +130,6 @@ def _extract_phrasal_action(doc, verb_tok) -> str | None:
             if not has_pobj:
                 return f"{base} {nxt.lower_}"
     return base
-
-
-def _classify_requirement_category(
-    doc,
-    clean_text: str,
-    detected_req_id: str | None,
-    ambiguity_flags: list[dict],
-    sheet_name: str = "",
-) -> str:
-    """
-    Context-aware preliminary classification ('Functional' vs 'Non-Functional').
-    Recognizes clear performance, usability, reliability, scalability, and security quality attributes
-    while preserving Functional requirements (e.g., user actions like login, upload, reset password).
-    """
-    if detected_req_id and detected_req_id.upper().startswith("NFR"):
-        return "Non-Functional"
-
-    combined = f"{clean_text} {sheet_name}".strip()
-    if "non-functional" in sheet_name.lower():
-        return "Non-Functional"
-
-    # 1. Ambiguity-derived quality attributes (performance, usability, efficiency)
-    amb_types = {str(f.get("ambiguityType") or "").lower() for f in (ambiguity_flags or [])}
-    if any(
-        t in amb_types
-        for t in (
-            "unmeasurable performance requirement",
-            "subjective usability requirement",
-            "vague efficiency requirement",
-        )
-    ):
-        return "Non-Functional"
-
-    # 2. Usability / accessibility quality requirements (e.g., "The application should be user-friendly.")
-    if _USABILITY_RE.search(combined):
-        return "Non-Functional"
-
-    # 3. Performance / response-time context (e.g., "respond quickly", "respond within 2 seconds")
-    verb_lemmas = {t.lemma_.lower() for t in doc if t.pos_ == "VERB"}
-    if verb_lemmas.intersection(_PERF_VERBS) and (
-        _PERF_SPEED_RE.search(clean_text) or _PERF_TIME_BOUND_RE.search(clean_text)
-    ):
-        return "Non-Functional"
-
-    # 4. Explicit non-functional quality attributes (uptime, latency, encryption, unauthorized access, etc.)
-    if _NFR_QUALITY_RE.search(combined):
-        return "Non-Functional"
-
-    return "Functional"
 
 
 def _clean_phrase(span_or_tokens) -> str | None:
@@ -494,18 +426,6 @@ def analyze_single_sentence(
         uncertain = True
 
     ambiguities = detect_ambiguities(doc, parse_text, identified_actor=actor) if is_candidate else []
-    preliminary_category = (
-        _classify_requirement_category(
-            doc,
-            parse_text,
-            detected_req_id,
-            ambiguities,
-            sheet_name=str((source_meta or {}).get("sheetName") or ""),
-        )
-        if is_candidate
-        else "Functional"
-    )
-
     normalized_sentence = " ".join(parse_text.split())
     quality_indicators = {
         "requirementPatternDetected": any(r in strong_rules for r in matched_rules),
@@ -524,7 +444,6 @@ def analyze_single_sentence(
         "originalSentence": raw_sentence,
         "normalizedSentence": normalized_sentence,
         "detectedRequirementId": detected_req_id,
-        "preliminaryCategory": preliminary_category,
         "actor": actor,
         "action": action,
         "object": obj,

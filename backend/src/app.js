@@ -17,7 +17,7 @@ app.use(
     origin: clientOrigin,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'X-CSRF-Token', 'X-Requested-With', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'X-CSRF-Token', 'X-Requested-With', 'X-SpecPilot-Portal', 'Authorization'],
   })
 );
 app.use(morgan('dev'));

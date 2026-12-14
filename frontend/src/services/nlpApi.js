@@ -1,3 +1,4 @@
+import { readOnce } from '../api/workspaceCache';
 import api from '../api/client';
 
 export async function getNlpHealth() {
@@ -15,6 +16,13 @@ export async function analyzeSingleDocument(projectId, fileId) {
     `/nlp/projects/${encodeURIComponent(projectId)}/documents/${encodeURIComponent(fileId)}/analyze`
   );
   return data;
+}
+
+export function readProjectReview(projectId) {
+  return readOnce(['review', projectId], () => Promise.all([
+    listProjectRequirements(projectId),
+    getProjectNlpStatus(projectId).catch(() => null),
+  ]), 12000, ([, status]) => status?.activeJobsCount === 0);
 }
 
 export async function getProjectNlpStatus(projectId) {

@@ -91,8 +91,8 @@ export default function LinkGooglePage() {
         title="Verifying Account Linking"
         subtitle="Checking your Google sign-in verification status."
       >
-        <div className="flex flex-col items-center justify-center py-8 text-[#64748B]">
-          <Icon name="loader" className="h-6 w-6 animate-spin text-[#1E4F91]" />
+        <div className="flex flex-col items-center justify-center py-8 text-brand-muted">
+          <Icon name="loader" className="h-6 w-6 animate-spin text-brand-primary" />
           <p className="mt-3 text-sm">Loading linking details...</p>
         </div>
       </AuthShell>
@@ -122,12 +122,12 @@ export default function LinkGooglePage() {
       title="Link Your Google Account"
       subtitle={`Confirm your existing SpecPilot password for ${linkInfo?.maskedEmail || linkInfo?.email} to link Google Sign-In securely.`}
       footer={
-        <Link to="/login" className="font-semibold text-[#1E4F91] hover:text-[#163B70] hover:underline">
+        <Link to="/login" className="font-semibold text-brand-primary hover:text-brand-dark hover:underline">
           Back to Sign In
         </Link>
       }
     >
-      <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50/70 px-3.5 py-3 text-xs leading-relaxed text-[#163B70]">
+      <div className="mb-4 rounded-lg border border-berry-200 bg-berry-50/70 px-3.5 py-3 text-xs leading-relaxed text-brand-dark">
         For your security, SpecPilot never automatically merges accounts based on email alone. Your existing password and account history will remain intact.
       </div>
 
@@ -161,7 +161,7 @@ export default function LinkGooglePage() {
             type="button"
             disabled={submitting || cancelling}
             onClick={handleCancel}
-            className="flex h-10 w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-[#64748B] transition-colors hover:bg-[#F8FAFC] hover:text-[#172B4D] disabled:opacity-60"
+            className="flex h-10 w-full items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium text-brand-muted transition-colors hover:bg-stone-50 hover:text-brand-text disabled:opacity-60"
           >
             {cancelling ? 'Cancelling...' : 'Cancel'}
           </button>

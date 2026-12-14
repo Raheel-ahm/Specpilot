@@ -1,22 +1,25 @@
-import { useCallback, useEffect, useState } from 'react';
+import WorkspaceLoader from '../../components/WorkspaceLoader';
+import RequirementDialog from '../../components/RequirementDialog';
+import { ReviewUploads } from './ProjectImages';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from '../../components/icons';
 import { useNotification } from '../../components/NotificationProvider';
 import { normalizeApiError } from '../../api/client';
-import { listProjects } from '../../services/projectsApi';
+import { cachedProjects, listProjects } from '../../services/projectsApi';
 import {
   acceptRequirement,
   analyzeProjectDocuments,
   editRequirement,
   getProjectNlpStatus,
-  listProjectRequirements,
+  readProjectReview,
   rejectRequirement,
   toggleShareRequirement,
 } from '../../services/nlpApi';
 
 const STATUS_BADGE = {
-  Pending: 'bg-amber-50 text-amber-800 border-amber-200',
-  Accepted: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  Edited: 'bg-blue-50 text-[#1E4F91] border-blue-200',
+  Pending: 'bg-mist-50 text-mist-800 border-mist-200',
+  Accepted: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  Edited: 'bg-berry-50 text-brand-primary border-berry-200',
   Rejected: 'bg-red-50 text-red-700 border-red-200',
 };
 
@@ -32,13 +35,13 @@ function formatDateTime(value) {
   });
 }
 
-export default function ManagerRequirementReviewSection({ initialProjectId = '' }) {
+export default function ManagerRequirementReviewSection({ initialProjectId = '', pendingOnly = false }) {
   const notify = useNotification();
-  const [projects, setProjects] = useState([]);
-  const [selectedProjectId, setSelectedProjectId] = useState(initialProjectId || '');
-  const [loadingProjects, setLoadingProjects] = useState(true);
+  const [projects, setProjects] = useState(() => cachedProjects() || []);
+  const [selectedProjectId, setSelectedProjectId] = useState(initialProjectId || projects[0]?.projectId || '');
+  const [loadingProjects, setLoadingProjects] = useState(() => !cachedProjects());
 
-  const [requirements, setRequirements] = useState([]);
+  const [candidates, setRequirements] = useState([]);
   const [stats, setStats] = useState({
     total: 0,
     pending: 0,
@@ -55,7 +58,7 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
 
   // Filters
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState(pendingOnly ? 'Pending' : 'All');
   const [ambiguousOnly, setAmbiguousOnly] = useState(false);
   const [duplicateOnly, setDuplicateOnly] = useState(false);
 
@@ -63,7 +66,6 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
   const [detailReq, setDetailReq] = useState(null);
   const [editMode, setEditMode] = useState(false);
   const [editText, setEditText] = useState('');
-  const [editCategory, setEditCategory] = useState('Functional');
   const [rejectMode, setRejectMode] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [actionBusyId, setActionBusyId] = useState(null);
@@ -94,20 +96,15 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
     };
   }, [notify]);
 
+  const latestRequest = useRef(0);
   const loadRequirements = useCallback(
     async (projectId = selectedProjectId) => {
       if (!projectId) return;
+      const request = ++latestRequest.current;
       setLoadingReqs(true);
       try {
-        const [reqData, nlpStatus] = await Promise.all([
-          listProjectRequirements(projectId, {
-            ...(statusFilter !== 'All' ? { status: statusFilter } : {}),
-            ...(ambiguousOnly ? { ambiguous: 'true' } : {}),
-            ...(duplicateOnly ? { duplicate: 'true' } : {}),
-            ...(search.trim() ? { q: search.trim() } : {}),
-          }),
-          getProjectNlpStatus(projectId).catch(() => ({ activeJobsCount: 0 })),
-        ]);
+        const [reqData, nlpStatus] = await readProjectReview(projectId);
+        if (request !== latestRequest.current) return;
         setRequirements(reqData.requirements || []);
         setStats(
           reqData.stats || {
@@ -121,28 +118,33 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
             shared: 0,
           }
         );
-        setActiveNlpJobs(nlpStatus.activeJobsCount || 0);
+        setActiveNlpJobs(nlpStatus?.activeJobsCount || 0);
       } catch (err) {
         notify.error('Could Not Load Requirements', normalizeApiError(err).message);
       } finally {
-        setLoadingReqs(false);
+        if (request === latestRequest.current) setLoadingReqs(false);
       }
     },
-    [selectedProjectId, statusFilter, ambiguousOnly, duplicateOnly, search, notify]
+    [selectedProjectId, notify]
   );
 
   useEffect(() => {
     if (selectedProjectId) {
+      setRequirements([]);
+      setActiveNlpJobs(0);
       loadRequirements(selectedProjectId);
     }
+    return () => { latestRequest.current += 1; };
   }, [selectedProjectId, loadRequirements]);
 
   // Poll gently while background spaCy NLP jobs are active
   useEffect(() => {
     if (!selectedProjectId || activeNlpJobs <= 0) return undefined;
+    let current = true;
     const timer = setInterval(async () => {
       try {
         const st = await getProjectNlpStatus(selectedProjectId);
+        if (!current) return;
         const remaining = st.activeJobsCount || 0;
         setActiveNlpJobs(remaining);
         if (remaining === 0) {
@@ -153,7 +155,7 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
         // Silent retry
       }
     }, 2500);
-    return () => clearInterval(timer);
+    return () => { current = false; clearInterval(timer); };
   }, [selectedProjectId, activeNlpJobs, loadRequirements, notify]);
 
   const handleRunProjectNlp = async () => {
@@ -176,22 +178,10 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
     setRejectMode(false);
   }, []);
 
-  useEffect(() => {
-    if (!detailReq) return undefined;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !actionBusyId) {
-        closeDetailModal();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [detailReq, actionBusyId, closeDetailModal]);
-
   const openDetailModal = (req, startEdit = false, startReject = false) => {
     setDetailReq(req);
     setEditMode(startEdit);
     setEditText(req.displaySentence || req.originalSentence);
-    setEditCategory(req.category || 'Functional');
     setRejectMode(startReject);
     setRejectReason(req.rejectionReason || '');
   };
@@ -200,10 +190,13 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
     setActionBusyId(req.id);
     try {
       const data = await acceptRequirement(selectedProjectId, req.id);
+      if (data.requirement) {
+        setRequirements(rows => rows.map(row => row.id === data.requirement.id ? { ...row, ...data.requirement } : row));
+      }
       notify.success('Requirement Accepted', data.message);
       await loadRequirements(selectedProjectId);
       if (detailReq?.id === req.id && data.requirement) {
-        setDetailReq((prev) => (prev ? { ...prev, ...data.requirement } : null));
+        setDetailReq((prev) => (prev?.id === data.requirement.id ? { ...prev, ...data.requirement } : prev));
       }
     } catch (err) {
       notify.error('Accept Failed', normalizeApiError(err).message);
@@ -219,13 +212,15 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
     try {
       const data = await editRequirement(selectedProjectId, detailReq.id, {
         editedSentence: editText.trim(),
-        category: editCategory,
       });
+      if (data.requirement) {
+        setRequirements(rows => rows.map(row => row.id === data.requirement.id ? { ...row, ...data.requirement } : row));
+      }
       notify.success('Requirement Updated', data.message);
       setEditMode(false);
       await loadRequirements(selectedProjectId);
       if (data.requirement) {
-        setDetailReq(data.requirement);
+        setDetailReq(prev => prev?.id === detailReq.id ? data.requirement : prev);
       }
     } catch (err) {
       notify.error('Edit Failed', normalizeApiError(err).message);
@@ -242,11 +237,14 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
       const data = await rejectRequirement(selectedProjectId, detailReq.id, {
         rejectionReason: rejectReason.trim(),
       });
+      if (data.requirement) {
+        setRequirements(rows => rows.map(row => row.id === data.requirement.id ? { ...row, ...data.requirement } : row));
+      }
       notify.info('Requirement Rejected', data.message);
       setRejectMode(false);
       await loadRequirements(selectedProjectId);
       if (data.requirement) {
-        setDetailReq((prev) => (prev ? { ...prev, ...data.requirement } : null));
+        setDetailReq((prev) => (prev?.id === data.requirement.id ? { ...prev, ...data.requirement } : prev));
       }
     } catch (err) {
       notify.error('Reject Failed', normalizeApiError(err).message);
@@ -266,7 +264,7 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
       );
       await loadRequirements(selectedProjectId);
       if (detailReq?.id === req.id && data.requirement) {
-        setDetailReq((prev) => (prev ? { ...prev, ...data.requirement } : null));
+        setDetailReq((prev) => (prev?.id === data.requirement.id ? { ...prev, ...data.requirement } : prev));
       }
     } catch (err) {
       notify.error('Share Update Failed', normalizeApiError(err).message);
@@ -277,51 +275,49 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
 
   if (loadingProjects) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white py-14 text-[#64748B] shadow-sm">
-        <Icon name="loader" className="h-5 w-5 animate-spin text-[#1E4F91]" />
-        <p className="mt-2.5 text-xs font-medium">Loading projects...</p>
-      </div>
+      <WorkspaceLoader />
     );
   }
 
   if (projects.length === 0) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm">
-        <p className="text-sm font-bold text-[#172B4D]">No projects available yet</p>
-        <p className="mt-1 text-xs text-[#64748B]">
+      <div className="rounded-xl border border-stone-200 bg-white px-6 py-12 text-center shadow-sm">
+        <p className="text-sm font-bold text-brand-text">No projects available yet</p>
+        <p className="mt-1 text-xs text-stone-600">
           Create a project under Projects and upload documents to extract requirements with spaCy NLP.
         </p>
       </div>
     );
   }
 
+  const query = search.trim().toLowerCase();
+  const requirements = candidates.filter((req) => {
+    if (statusFilter === 'Approved') {
+      if (!['Accepted', 'Edited'].includes(req.reviewStatus)) return false;
+    } else if (statusFilter !== 'All' && statusFilter !== req.reviewStatus) return false;
+    if (ambiguousOnly && !req.ambiguityFlags?.length) return false;
+    if (duplicateOnly && !req.duplicateFlags?.length) return false;
+    return !query || [req.candidateId, req.detectedRequirementId, req.originalSentence,
+      req.editedSentence, req.sourceDocumentName, req.actor, req.action]
+      .join(' ').toLowerCase().includes(query);
+  });
+
   const statCards = [
-    { label: 'Total Candidates', value: stats.total, accent: 'text-[#172B4D]' },
-    { label: 'Pending Review', value: stats.pending, accent: 'text-amber-700' },
-    { label: 'Accepted / Edited', value: stats.accepted, accent: 'text-emerald-700' },
-    { label: 'Ambiguous Flagged', value: stats.ambiguous, accent: 'text-amber-800' },
-    { label: 'Potential Duplicates', value: stats.duplicates, accent: 'text-[#1E4F91]' },
+    { status: 'All', label: 'All', value: stats.total, accent: 'text-brand-text' },
+    { status: 'Pending', label: 'Pending', value: stats.pending, accent: 'text-mist-700' },
+    { status: 'Approved', label: 'Accepted / Edited', value: stats.accepted, accent: 'text-emerald-800' },
+    { status: 'All', ambiguous: true, label: 'Ambiguous', value: stats.ambiguous, accent: 'text-mist-800' },
+    { status: 'All', duplicates: true, label: 'Duplicates', value: stats.duplicates, accent: 'text-berry-700' },
   ];
 
   return (
-    <div className="space-y-5">
-      {/* Project Selector & Run spaCy NLP Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
-        <div className="flex flex-wrap items-center gap-3">
-          <div>
-            <h3 className="text-sm font-bold text-[#172B4D]">Requirement Review &amp; Quality Analysis</h3>
-            <p className="mt-0.5 text-xs text-[#64748B]">
-              Review spaCy-extracted candidates, ambiguity flags, and TF-IDF duplicates before approving or sharing with Clients.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
           <select
             aria-label="Select project for requirement review"
             value={selectedProjectId}
             onChange={(e) => setSelectedProjectId(e.target.value)}
-            className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-[#172B4D] outline-none focus:border-[#1E4F91]"
+            className="h-9 min-w-0 max-w-full rounded-lg border border-stone-300 bg-white px-3 text-xs font-semibold text-brand-text outline-none focus:border-brand-primary"
           >
             {projects.map((p) => (
               <option key={p.projectId} value={p.projectId}>
@@ -334,7 +330,7 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
             type="button"
             disabled={runningNlp || activeNlpJobs > 0}
             onClick={handleRunProjectNlp}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E4F91] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#163B70] disabled:opacity-60"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg dashboard-action px-3.5 text-xs font-semibold text-white transition-colors disabled:opacity-60"
           >
             <Icon
               name={runningNlp || activeNlpJobs > 0 ? 'loader' : 'cpu'}
@@ -345,39 +341,46 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
                 ? `Analyzing (${activeNlpJobs})...`
                 : runningNlp
                 ? 'Starting...'
-                : 'Run spaCy NLP'}
+                : 'Recheck requirements'}
             </span>
           </button>
-        </div>
       </div>
 
-      {/* Real Database Summary Metrics */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="flex flex-wrap gap-2">
         {statCards.map((card) => (
-          <div
+          <button
+            type="button"
             key={card.label}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-sm"
+            aria-pressed={statusFilter === card.status &&
+              ambiguousOnly === Boolean(card.ambiguous) && duplicateOnly === Boolean(card.duplicates)}
+            onClick={() => {
+              setSearch('');
+              setStatusFilter(card.status);
+              setAmbiguousOnly(Boolean(card.ambiguous));
+              setDuplicateOnly(Boolean(card.duplicates));
+            }}
+            className="inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 transition-colors hover:border-berry-400 aria-pressed:border-berry-700 aria-pressed:bg-berry-50 focus-visible:outline-berry-700"
           >
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
+            <span className="text-xs font-medium text-stone-700">
               {card.label}
-            </p>
-            <p className={`mt-1.5 text-2xl font-bold ${card.accent}`}>{card.value}</p>
-          </div>
+            </span>
+            <span className={`text-xs font-bold ${card.accent}`}>{card.value}</span>
+          </button>
         ))}
       </div>
 
       {/* Search & Filters */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[220px] flex-1">
-          <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[#64748B]">
+          <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-stone-600">
             <Icon name="search" className="h-4 w-4" />
           </span>
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search ID, text, source document, actor, or action..."
-            className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-xs text-[#172B4D] placeholder-[#94A3B8] outline-none focus:border-[#1E4F91] focus:ring-2 focus:ring-[#1E4F91]/15"
+            aria-label="Search requirements or files" placeholder="Search requirements or files..."
+            className="h-9 w-full rounded-lg border border-stone-300 bg-white pl-9 pr-3 text-xs text-brand-text placeholder-stone-400 outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"
           />
         </div>
 
@@ -385,241 +388,92 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
           aria-label="Filter by review status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-[#172B4D] outline-none focus:border-[#1E4F91]"
+          className="h-9 rounded-lg border border-stone-300 bg-white px-3 text-xs font-medium text-brand-text outline-none focus:border-brand-primary"
         >
           <option value="All">All Statuses</option>
           <option value="Pending">Pending</option>
+          <option value="Approved">Accepted / Edited</option>
           <option value="Accepted">Accepted</option>
           <option value="Edited">Edited</option>
           <option value="Rejected">Rejected</option>
         </select>
+        <select aria-label="Filter by quality flags" className="h-9 rounded-lg border border-stone-300 bg-white px-3 text-xs font-medium"
+          value={ambiguousOnly ? (duplicateOnly ? 'both' : 'ambiguous') : duplicateOnly ? 'duplicates' : 'all'}
+          onChange={({ target }) => {
+            setAmbiguousOnly(['ambiguous', 'both'].includes(target.value));
+            setDuplicateOnly(['duplicates', 'both'].includes(target.value));
+          }}
+        >
+          <option value="all">All flags</option>
+          <option value="ambiguous">Ambiguous</option>
+          <option value="duplicates">Possible duplicates</option>
+          <option value="both">Both flags</option>
+        </select>
 
-        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#172B4D]">
-          <input
-            type="checkbox"
-            checked={ambiguousOnly}
-            onChange={(e) => setAmbiguousOnly(e.target.checked)}
-            className="h-3.5 w-3.5 rounded accent-[#1E4F91]"
-          />
-          <span>Ambiguous ({stats.ambiguous})</span>
-        </label>
-
-        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#172B4D]">
-          <input
-            type="checkbox"
-            checked={duplicateOnly}
-            onChange={(e) => setDuplicateOnly(e.target.checked)}
-            className="h-3.5 w-3.5 rounded accent-[#1E4F91]"
-          />
-          <span>Duplicates ({stats.duplicates})</span>
-        </label>
       </div>
 
-      {/* Requirements Review Table */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        {loadingReqs ? (
-          <div className="flex flex-col items-center justify-center py-12 text-[#64748B]">
-            <Icon name="loader" className="h-5 w-5 animate-spin text-[#1E4F91]" />
-            <p className="mt-2 text-xs font-medium">Loading requirement candidates...</p>
-          </div>
-        ) : requirements.length === 0 ? (
-          <div className="px-6 py-12 text-center">
-            <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#F4F6F9] text-[#64748B]">
-              <Icon name="review" className="h-5 w-5" />
-            </span>
-            <p className="text-sm font-semibold text-[#172B4D]">No requirement candidates found</p>
-            <p className="mt-1 text-xs text-[#64748B]">
-              {stats.total === 0
-                ? 'Upload requirement documents or click Run spaCy NLP once extraction completes.'
-                : 'Try adjusting your search or filter criteria.'}
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 bg-[#F8FAFC] text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
-                  <th className="px-4 py-3">ID</th>
-                  <th className="px-4 py-3">Extracted Requirement</th>
-                  <th className="px-4 py-3">Source</th>
-                  <th className="px-4 py-3">Quality Flags</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {requirements.map((req) => {
-                  const ambCount = req.ambiguityFlags?.length || 0;
-                  const dupCount = req.duplicateFlags?.length || 0;
-                  const maxSim = dupCount
-                    ? Math.max(...req.duplicateFlags.map((d) => d.similarityScore || 0))
-                    : 0;
-                  const canShare = req.reviewStatus === 'Accepted' || req.reviewStatus === 'Edited';
-                  const busy = actionBusyId === req.id;
-
-                  return (
-                    <tr key={req.id} className="align-top transition-colors hover:bg-[#F8FAFC]">
-                      <td className="whitespace-nowrap px-4 py-3.5">
-                        <span className="font-mono font-bold text-[#1E4F91]">{req.candidateId}</span>
-                        {req.detectedRequirementId && (
-                          <p className="mt-0.5 font-mono text-[10px] text-[#64748B]">
-                            {req.detectedRequirementId}
-                          </p>
-                        )}
-                      </td>
-
-                      <td className="max-w-md px-4 py-3.5">
-                        <p className="break-words font-medium leading-relaxed text-[#172B4D]">
-                          {req.displaySentence}
-                        </p>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-[#64748B]">
-                          {req.actor && (
-                            <span className="rounded bg-[#F4F6F9] px-1.5 py-0.5">
-                              Actor: <strong className="text-[#172B4D]">{req.actor}</strong>
-                            </span>
-                          )}
-                          {req.action && (
-                            <span className="rounded bg-[#F4F6F9] px-1.5 py-0.5">
-                              Action: <strong className="text-[#172B4D]">{req.action}</strong>
-                            </span>
-                          )}
-                          {req.object && (
-                            <span className="rounded bg-[#F4F6F9] px-1.5 py-0.5">
-                              Object: <strong className="text-[#172B4D]">{req.object}</strong>
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-3.5 text-[#64748B]">
-                        <p className="max-w-[160px] truncate font-medium text-[#172B4D]" title={req.sourceDocumentName}>
-                          {req.sourceDocumentName}
-                        </p>
-                        <p className="mt-0.5 text-[11px]">{req.sourceRef || `Page ${req.sourcePageNumber}`}</p>
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        <div className="flex flex-col gap-1">
-                          {ambCount > 0 ? (
-                            <span className="inline-flex w-fit items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                              <Icon name="alert" className="h-3 w-3" />
-                              {ambCount} Ambiguous
-                            </span>
-                          ) : (
-                            <span className="inline-flex w-fit items-center rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-[#64748B]">
-                              Clear
-                            </span>
-                          )}
-                          {dupCount > 0 && (
-                            <span className="inline-flex w-fit items-center gap-1 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-[#1E4F91]">
-                              Duplicate ({Math.round(maxSim * 100)}%)
-                            </span>
-                          )}
-                          {req.qualityIndicators?.lowConfidenceOcrSource && (
-                            <span className="inline-flex w-fit items-center rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                              Low-OCR Source
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-3.5">
-                        <div className="flex flex-col gap-1">
-                          <span
-                            className={`inline-flex w-fit items-center rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
-                              STATUS_BADGE[req.reviewStatus] || STATUS_BADGE.Pending
-                            }`}
-                          >
-                            {req.reviewStatus}
-                          </span>
-                          {req.sharedWithClient && (
-                            <span className="inline-flex w-fit items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-[#1E4F91]">
-                              <Icon name="check" className="h-2.5 w-2.5" />
-                              Shared
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-3.5 text-right">
-                        <div className="flex flex-wrap justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openDetailModal(req, false, false)}
-                            className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#172B4D] hover:bg-[#F4F6F9]"
-                          >
-                            Details
-                          </button>
-                          {req.reviewStatus !== 'Accepted' && (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => handleAccept(req)}
-                              className="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
-                            >
-                              Accept
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => openDetailModal(req, true, false)}
-                            className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-[#1E4F91] hover:bg-blue-100 disabled:opacity-50"
-                          >
-                            Edit
-                          </button>
-                          {req.reviewStatus !== 'Rejected' && (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => openDetailModal(req, false, true)}
-                              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-600 hover:border-red-200 hover:bg-red-50 disabled:opacity-50"
-                            >
-                              Reject
-                            </button>
-                          )}
-                          {canShare && (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => handleToggleShare(req)}
-                              className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
-                                req.sharedWithClient
-                                  ? 'border border-slate-300 bg-white text-[#64748B] hover:bg-slate-50'
-                                  : 'bg-[#1E4F91] text-white hover:bg-[#163B70]'
-                              }`}
-                            >
-                              {req.sharedWithClient ? 'Unshare' : 'Share'}
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+      <ReviewUploads key={selectedProjectId} projectId={selectedProjectId}
+        requirements={requirements} loading={loadingReqs} reload={loadRequirements}
+        filtered={Boolean(query || statusFilter !== 'All' || ambiguousOnly || duplicateOnly)}>
+        {(rows) => (
+          <ul className="divide-y divide-stone-100 border-t border-stone-200">
+            {rows.map(req => {
+              const busy = actionBusyId === req.id;
+              const flags = req.ambiguityFlags || [];
+              const approved = ['Accepted', 'Edited'].includes(req.reviewStatus);
+              return (
+                <li key={req.id} className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-stone-50">
+                  <div className="min-w-0 flex-1 basis-72">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <button type="button" onClick={() => openDetailModal(req, false, false)}
+                        className="font-mono font-semibold text-berry-700 hover:underline">{req.candidateId}</button>
+                      <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${STATUS_BADGE[req.reviewStatus] || STATUS_BADGE.Pending}`}>
+                        {req.reviewStatus}
+                      </span>
+                      {!!req.clarificationReplies?.length && <button type="button" className="font-semibold text-berry-800 hover:underline" onClick={() => openDetailModal(req)}>Client replied</button>}
+                      {req.sharedWithClient && <span className="text-berry-700">Shared</span>}
+                      {flags.length > 0 && (
+                        <button type="button" className="text-mist-800 hover:underline" onClick={() => openDetailModal(req, false, false)}>
+                          {flags.length === 1 ? flags[0].ambiguityType || 'Ambiguous' : `${flags.length} ambiguity flags`}
+                        </button>
+                      )}
+                      {!!req.duplicateFlags?.length && (
+                        <button type="button" className="text-berry-700 hover:underline" onClick={() => openDetailModal(req, false, false)}>
+                          Possible duplicate
+                        </button>
+                      )}
+                    </div>
+                    <p className="mt-1 break-words leading-relaxed text-stone-900">{req.displaySentence}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                    <button type="button" onClick={() => openDetailModal(req, false, false)}
+                      className="py-2 text-berry-700 hover:underline">Details</button>
+                    {!approved && <button type="button" disabled={busy} onClick={() => handleAccept(req)}
+                      className="rounded-md bg-emerald-700 px-3 py-2 text-white hover:bg-emerald-800 disabled:opacity-50">Accept</button>}
+                    <button type="button" disabled={busy} onClick={() => openDetailModal(req, true, false)}
+                      className="rounded-md border px-3 py-2 hover:bg-berry-50">Edit</button>
+                    {req.reviewStatus !== 'Rejected' && <button type="button" disabled={busy} onClick={() => openDetailModal(req, false, true)}
+                      className="rounded-md border border-red-200 px-3 py-2 text-red-700 hover:bg-red-50">Reject</button>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
-      </div>
+      </ReviewUploads>
 
       {/* Requirement Detail, Ambiguity, Duplicate Comparison & Edit/Reject Modal */}
       {detailReq && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#172B4D]/55 p-4"
-          onClick={() => !actionBusyId && closeDetailModal()}
-        >
+        <RequirementDialog label={detailReq.candidateId} onClose={closeDetailModal}>
           <div
-            role="dialog"
-            aria-modal="true"
-            className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl"
+            className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-stone-200 bg-white shadow-[0_8px_24px_rgba(28,25,23,0.12)]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-4">
-              <div>
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-stone-100 px-6 py-4">
+              <div className="min-w-0 break-words">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded bg-[#F4F6F9] px-2 py-0.5 font-mono text-xs font-bold text-[#1E4F91] ring-1 ring-slate-200">
+                  <span className="rounded bg-brand-bg px-2 py-0.5 font-mono text-xs font-bold text-brand-primary ring-1 ring-stone-200">
                     {detailReq.candidateId}
                   </span>
                   <span
@@ -629,17 +483,14 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
                   >
                     {detailReq.reviewStatus}
                   </span>
-                  <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-[#172B4D]">
-                    {detailReq.category}
-                  </span>
                   {detailReq.sharedWithClient && (
-                    <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-semibold text-[#1E4F91]">
+                    <span className="rounded-full border border-berry-200 bg-berry-50 px-2.5 py-0.5 text-[10px] font-semibold text-brand-primary">
                       Shared with Client
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-xs text-[#64748B]">
-                  Source: <strong className="text-[#172B4D]">{detailReq.sourceDocumentName}</strong> &bull;{' '}
+                <p className="mt-1 text-xs text-stone-600">
+                  Source: <strong className="text-brand-text">{detailReq.sourceDocumentName}</strong> &bull;{' '}
                   {detailReq.sourceRef || `Page ${detailReq.sourcePageNumber}`}
                   {detailReq.reviewedAt ? ` · Reviewed ${formatDateTime(detailReq.reviewedAt)}` : ''}
                 </p>
@@ -648,45 +499,43 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
                 type="button"
                 onClick={closeDetailModal}
                 aria-label="Close requirement details"
-                className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-[#172B4D]"
+                className="rounded-md p-1.5 text-stone-400 hover:bg-stone-100 hover:text-brand-text"
               >
                 <Icon name="x" className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5 text-xs">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5 text-xs">
+              {detailReq.clarificationReplies?.map(reply => (
+                <section key={reply._id} className="rounded-lg border border-berry-200 bg-berry-50 p-4">
+                  <strong>Client clarification · {reply.name} · {formatDateTime(reply.sentAt)}</strong>
+                  <p className="mt-2 whitespace-pre-wrap break-words text-sm">{reply.text}</p>
+                </section>
+              ))}
               {/* Edit Form */}
               {editMode ? (
-                <form onSubmit={handleSaveEdit} className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/40 p-4">
+                <form onSubmit={handleSaveEdit} className="space-y-3 rounded-lg border border-berry-200 bg-berry-50/40 p-4">
                   <div className="flex items-center justify-between">
-                    <p className="font-bold text-[#172B4D]">Edit Requirement (Original Text Preserved)</p>
-                    <select
-                      value={editCategory}
-                      onChange={(e) => setEditCategory(e.target.value)}
-                      className="h-8 rounded border border-slate-300 bg-white px-2 text-xs font-medium text-[#172B4D]"
-                    >
-                      <option value="Functional">Functional</option>
-                      <option value="Non-Functional">Non-Functional</option>
-                    </select>
+                    <p className="font-bold text-brand-text">Edit requirement</p>
                   </div>
                   <textarea
                     rows={3}
                     value={editText}
                     onChange={(e) => setEditText(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-[#172B4D] outline-none focus:border-[#1E4F91] focus:ring-2 focus:ring-[#1E4F91]/15"
+                    className="w-full rounded-lg border border-stone-300 bg-white p-3 text-sm text-brand-text outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"
                   />
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setEditMode(false)}
-                      className="h-8 rounded-lg border border-slate-300 bg-white px-3 font-semibold text-[#64748B]"
+                      className="h-8 rounded-lg border border-stone-300 bg-white px-3 font-semibold text-stone-600"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={actionBusyId === detailReq.id || editText.trim().length < 5}
-                      className="h-8 rounded-lg bg-[#1E4F91] px-4 font-semibold text-white hover:bg-[#163B70] disabled:opacity-50"
+                      className="h-8 rounded-lg dashboard-action px-4 font-semibold text-white disabled:opacity-50"
                     >
                       Save &amp; Re-Analyze
                     </button>
@@ -703,13 +552,13 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
                     value={rejectReason}
                     onChange={(e) => setRejectReason(e.target.value)}
                     placeholder="Optional rejection reason (preserved in audit history)..."
-                    className="h-9 w-full rounded-lg border border-red-200 bg-white px-3 text-xs text-[#172B4D] outline-none focus:border-red-400"
+                    className="h-9 w-full rounded-lg border border-red-200 bg-white px-3 text-xs text-brand-text outline-none focus:border-red-400"
                   />
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setRejectMode(false)}
-                      className="h-8 rounded-lg border border-slate-300 bg-white px-3 font-semibold text-[#64748B]"
+                      className="h-8 rounded-lg border border-stone-300 bg-white px-3 font-semibold text-stone-600"
                     >
                       Cancel
                     </button>
@@ -727,21 +576,21 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
               {/* Requirement Text & Original Traceability */}
               <div className="space-y-2.5">
                 {detailReq.editedSentence && (
-                  <div className="rounded-lg border border-blue-200 bg-blue-50/40 p-3.5">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-[#1E4F91]">
+                  <div className="rounded-lg border border-berry-200 bg-berry-50/40 p-3.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-brand-primary">
                       Edited Requirement Text (Current)
                     </p>
-                    <p className="mt-1 text-sm font-medium leading-relaxed text-[#172B4D]">
+                    <p className="mt-1 text-sm font-medium leading-relaxed text-brand-text">
                       {detailReq.editedSentence}
                     </p>
                   </div>
                 )}
 
-                <div className="rounded-lg border border-slate-200 bg-[#F8FAFC] p-3.5">
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-[#64748B]">
-                    Original Extracted Source Sentence (Immutable Traceability)
+                <div className="rounded-lg border border-stone-200 bg-stone-50 p-3.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-stone-600">
+                    Original text
                   </p>
-                  <p className="mt-1 text-sm leading-relaxed text-[#172B4D]">
+                  <p className="mt-1 text-sm leading-relaxed text-brand-text">
                     {detailReq.originalSentence}
                   </p>
                 </div>
@@ -753,59 +602,27 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
                 )}
               </div>
 
-              {/* Linguistic Analysis & Identification Rules */}
-              <div className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-3">
-                <div>
-                  <p className="text-[10px] font-bold uppercase text-[#64748B]">Identified Actor</p>
-                  <p className="mt-0.5 font-semibold text-[#172B4D]">{detailReq.actor || 'Not specified (null)'}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold uppercase text-[#64748B]">Identified Action</p>
-                  <p className="mt-0.5 font-semibold text-[#172B4D]">{detailReq.action || 'Not specified (null)'}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold uppercase text-[#64748B]">Identified Object</p>
-                  <p className="mt-0.5 font-semibold text-[#172B4D]">{detailReq.object || 'Not specified (null)'}</p>
-                </div>
-                <div className="sm:col-span-3 border-t border-slate-100 pt-2.5">
-                  <p className="text-[10px] font-bold uppercase text-[#64748B]">Identification Reason &amp; Matched Rules</p>
-                  <p className="mt-0.5 text-[#172B4D]">{detailReq.identificationReason}</p>
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {(detailReq.matchedRules || []).map((r) => (
-                      <span key={r} className="rounded bg-[#F4F6F9] px-1.5 py-0.5 font-mono text-[10px] text-[#1E4F91]">
-                        {r}
-                      </span>
-                    ))}
-                    {detailReq.linguisticAnalysis?.hasNegation && (
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-[10px] text-[#172B4D]">
-                        Negation Preserved ({detailReq.linguisticAnalysis.negations.join(', ')})
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
               {/* Ambiguity Analysis */}
               <div>
-                <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-[#64748B]">
+                <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-stone-600">
                   Ambiguity Analysis ({detailReq.ambiguityFlags?.length || 0})
                 </h4>
                 {!detailReq.ambiguityFlags?.length ? (
-                  <p className="rounded-lg border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-[#64748B]">
+                  <p className="rounded-lg border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-stone-600">
                     No ambiguous or vague expressions flagged by current rules.
                   </p>
                 ) : (
                   <div className="space-y-2">
                     {detailReq.ambiguityFlags.map((flag, idx) => (
-                      <div key={idx} className="rounded-lg border border-amber-200 bg-amber-50/70 p-3.5">
+                      <div key={idx} className="rounded-lg border border-mist-200 bg-mist-50/70 p-3.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-amber-900">{flag.ambiguityType}</span>
-                          <span className="rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">
+                          <span className="font-bold text-mist-900">{flag.ambiguityType}</span>
+                          <span className="rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-mist-800 ring-1 ring-mist-200">
                             &ldquo;{flag.phrase}&rdquo;
                           </span>
                         </div>
-                        <p className="mt-1 text-amber-900/90">{flag.explanation}</p>
-                        <p className="mt-1 font-medium text-[#163B70]">
+                        <p className="mt-1 text-mist-900/90">{flag.explanation}</p>
+                        <p className="mt-1 font-medium text-brand-dark">
                           Clarification Question: {flag.clarificationQuestion}
                         </p>
                       </div>
@@ -814,50 +631,85 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
                 )}
               </div>
 
-              {/* Potential Duplicates Comparison */}
+              {/* Duplicates Comparison */}
               <div>
-                <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-[#64748B]">
+                <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-stone-600">
                   Potential Duplicate Matches ({detailReq.duplicateFlags?.length || 0})
                 </h4>
                 {!detailReq.duplicateFlags?.length ? (
-                  <p className="rounded-lg border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-[#64748B]">
+                  <p className="rounded-lg border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-stone-600">
                     No exact or near-duplicate requirements detected within this project.
                   </p>
                 ) : (
                   <div className="space-y-2">
                     {detailReq.duplicateFlags.map((dup, idx) => (
-                      <div key={idx} className="rounded-lg border border-blue-200 bg-blue-50/40 p-3.5">
+                      <div key={idx} className="rounded-lg border border-berry-200 bg-berry-50/40 p-3.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-[#1E4F91]">
+                            <span className="font-mono font-bold text-brand-primary">
                               {dup.relatedCandidateCode}
                             </span>
-                            <span className="rounded bg-white px-2 py-0.5 text-[10px] font-semibold text-[#172B4D] ring-1 ring-blue-200">
+                            <span className="rounded bg-white px-2 py-0.5 text-[10px] font-semibold text-brand-text ring-1 ring-berry-200">
                               {dup.matchType === 'exact_duplicate' ? 'Exact Duplicate' : 'Near Duplicate'} &bull;{' '}
                               {Math.round((dup.similarityScore || 0) * 100)}% textual similarity
                             </span>
                           </div>
                           {dup.relatedSourceDocument && (
-                            <span className="text-[11px] text-[#64748B]">
+                            <span className="text-[11px] text-stone-600">
                               {dup.relatedSourceDocument} ({dup.relatedSourceRef})
                             </span>
                           )}
                         </div>
                         {dup.relatedText && (
-                          <p className="mt-1.5 rounded bg-white p-2.5 text-[#172B4D] ring-1 ring-slate-200">
+                          <p className="mt-1.5 rounded bg-white p-2.5 text-brand-text ring-1 ring-stone-200">
                             {dup.relatedText}
                           </p>
                         )}
-                        <p className="mt-1.5 text-[11px] text-[#64748B]">{dup.note}</p>
+                        <p className="mt-1.5 text-[11px] text-stone-600">{dup.note}</p>
                       </div>
                     ))}
                   </div>
                 )}
               </div>
+              <details>
+                <summary className="cursor-pointer font-semibold text-berry-700">How spaCy identified this requirement</summary>
+              {/* Linguistic Analysis & Identification Rules */}
+              <div className="grid gap-3 rounded-lg border border-stone-200 bg-white p-4 sm:grid-cols-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-stone-600">Identified Actor</p>
+                  <p className="mt-0.5 font-semibold text-brand-text">{detailReq.actor || 'Not specified (null)'}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-stone-600">Identified Action</p>
+                  <p className="mt-0.5 font-semibold text-brand-text">{detailReq.action || 'Not specified (null)'}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-stone-600">Identified Object</p>
+                  <p className="mt-0.5 font-semibold text-brand-text">{detailReq.object || 'Not specified (null)'}</p>
+                </div>
+                <div className="sm:col-span-3 border-t border-stone-100 pt-2.5">
+                  <p className="text-[10px] font-bold uppercase text-stone-600">Identification Reason &amp; Matched Rules</p>
+                  <p className="mt-0.5 text-brand-text">{detailReq.identificationReason}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {(detailReq.matchedRules || []).map((r) => (
+                      <span key={r} className="rounded bg-brand-bg px-1.5 py-0.5 font-mono text-[10px] text-brand-primary">
+                        {r}
+                      </span>
+                    ))}
+                    {detailReq.linguisticAnalysis?.hasNegation && (
+                      <span className="rounded bg-stone-100 px-1.5 py-0.5 font-semibold text-[10px] text-brand-text">
+                        Negation Preserved ({detailReq.linguisticAnalysis.negations.join(', ')})
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              </details>
             </div>
 
             {/* Footer Action Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-[#F8FAFC] px-6 py-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 bg-stone-50 px-6 py-3.5">
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -873,7 +725,7 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
                     setEditMode(true);
                     setRejectMode(false);
                   }}
-                  className="h-8 rounded-lg border border-[#1E4F91] bg-white px-3.5 text-xs font-semibold text-[#1E4F91] hover:bg-blue-50"
+                  className="h-8 rounded-lg border border-brand-primary bg-white px-3.5 text-xs font-semibold text-brand-primary hover:bg-berry-50"
                 >
                   Edit
                 </button>
@@ -892,22 +744,22 @@ export default function ManagerRequirementReviewSection({ initialProjectId = '' 
                     type="button"
                     disabled={actionBusyId === detailReq.id}
                     onClick={() => handleToggleShare(detailReq)}
-                    className="h-8 rounded-lg bg-[#1E4F91] px-3.5 text-xs font-semibold text-white hover:bg-[#163B70] disabled:opacity-50"
+                    className="h-8 rounded-lg dashboard-action px-3.5 text-xs font-semibold text-white disabled:opacity-50"
                   >
-                    {detailReq.sharedWithClient ? 'Unshare from Client' : 'Share with Client'}
+                    {detailReq.sharedWithClient ? 'Unshare from Client' : detailReq.ambiguityFlags?.length ? 'Ask client to clarify' : 'Share with Client'}
                   </button>
                 )}
               </div>
               <button
                 type="button"
-                onClick={() => setDetailReq(null)}
-                className="h-8 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-[#64748B] hover:bg-slate-50"
+                onClick={closeDetailModal}
+                className="h-8 rounded-lg border border-stone-300 bg-white px-3.5 text-xs font-semibold text-stone-600 hover:bg-stone-50"
               >
                 Close
               </button>
             </div>
           </div>
-        </div>
+        </RequirementDialog>
       )}
     </div>
   );

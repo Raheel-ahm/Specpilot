@@ -1,6 +1,6 @@
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
-import Icon from './components/icons';
+import WorkspaceLoader from './components/WorkspaceLoader';
 import LoginPage from './modules/auth/LoginPage';
 import RegisterPage from './modules/auth/RegisterPage';
 import ForgotPasswordPage from './modules/auth/ForgotPasswordPage';
@@ -23,12 +23,7 @@ import ClientNotificationsPage from './modules/client/ClientNotificationsPage';
 import ClientSettingsPage from './modules/client/ClientSettingsPage';
 
 function SessionLoader() {
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F4F6F9] text-[#64748B]">
-      <Icon name="loader" className="h-6 w-6 animate-spin text-[#1E4F91]" />
-      <p className="mt-3 text-sm font-medium">Loading SpecPilot...</p>
-    </div>
-  );
+  return <WorkspaceLoader session label="Opening your workspace" />;
 }
 
 function ProtectedRoute({ role, children }) {
@@ -51,7 +46,9 @@ function ClientProtectedRoute({ children }) {
 
   if (loading) return <SessionLoader />;
   if (!user || user.role !== 'client') {
-    return <Navigate to="/client/login" replace state={{ from: location.pathname }} />;
+    const project = location.pathname === '/client/dashboard/project'
+      ? new URLSearchParams(location.search).get('project') : null;
+    return <Navigate to="/client/login" replace state={{ project }} />;
   }
   return children;
 }
@@ -64,8 +61,10 @@ function GuestOnly({ children }) {
 
 function ClientGuestOnly({ children }) {
   const { user, loading } = useAuth();
+  const project = useLocation().state?.project;
   if (loading) return <SessionLoader />;
-  return user?.role === 'client' ? <Navigate to="/client/dashboard" replace /> : children;
+  const target = project ? '/client/dashboard/project?project=' + encodeURIComponent(project) : '/client/dashboard';
+  return user?.role === 'client' ? <Navigate to={target} replace /> : children;
 }
 
 function ClientWorkspaceRoutes() {

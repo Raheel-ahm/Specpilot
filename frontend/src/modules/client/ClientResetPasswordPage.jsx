@@ -1,3 +1,4 @@
+import WorkspaceLoader from '../../components/WorkspaceLoader';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Icon from '../../components/icons';
@@ -92,10 +93,7 @@ export default function ClientResetPasswordPage() {
   if (checking) {
     return (
       <ClientAuthShell title="Verifying Reset Session" subtitle="Please wait a moment..." badge="Client Password Recovery">
-        <div className="flex flex-col items-center justify-center py-10 text-[#64748B]">
-          <Icon name="loader" className="h-6 w-6 animate-spin text-[#1E4F91]" />
-          <p className="mt-3 text-xs font-medium">Checking password reset authorization...</p>
-        </div>
+        <WorkspaceLoader compact label="Verifying your reset session" />
       </ClientAuthShell>
     );
   }
@@ -108,12 +106,12 @@ export default function ClientResetPasswordPage() {
         badge="Client Password Recovery"
       >
         <div className="space-y-5">
-          <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-5 text-center">
+          <div className="rounded-xl border border-stone-200 bg-stone-50 p-5 text-center">
             <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200">
               <Icon name="shieldCheck" className="h-6 w-6" />
             </div>
-            <p className="text-sm font-bold text-[#172B4D]">Password Updated</p>
-            <p className="mt-1 text-xs leading-relaxed text-[#64748B]">
+            <p className="text-sm font-bold text-brand-text">Password Updated</p>
+            <p className="mt-1 text-xs leading-relaxed text-brand-muted">
               Existing sessions have been signed out for your security. Sign in with your new password to access your project workspace.
             </p>
           </div>
@@ -136,7 +134,7 @@ export default function ClientResetPasswordPage() {
         badge="Client Password Recovery"
       >
         <div className="space-y-4">
-          <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-xs leading-relaxed text-amber-800">
+          <div className="rounded-xl border border-mist-200 bg-mist-50/80 p-4 text-xs leading-relaxed text-mist-800">
             For security, password reset sessions expire quickly and can only be used once. Please request a new verification code.
           </div>
           <PrimaryButton type="button" onClick={() => navigate('/client/forgot-password', { replace: true })}>

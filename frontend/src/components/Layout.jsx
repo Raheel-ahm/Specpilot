@@ -17,10 +17,10 @@ const links = [
 export default function Layout() {
   return (
     <div className="flex min-h-screen">
-      <aside className="w-64 bg-slate-900 text-white p-4 space-y-1">
+      <aside className="workspace-nav w-64 bg-stone-900 text-white p-4 space-y-1">
         <h1 className="text-xl font-bold mb-4">SpecPilot</h1>
         {links.map(([to, label]) => (
-          <NavLink key={to} to={to} className="block px-2 py-1 rounded hover:bg-slate-700">{label}</NavLink>
+          <NavLink key={to} to={to} className={({ isActive }) => 'block px-2 py-1 rounded ' + (isActive ? 'nav-selected' : 'hover:bg-slate-800')}>{label}</NavLink>
         ))}
       </aside>
       <main className="flex-1 p-6"><Outlet /></main>

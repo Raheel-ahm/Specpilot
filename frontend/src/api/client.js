@@ -1,3 +1,4 @@
+import { clearWorkspaceCache } from './workspaceCache';
 import axios from 'axios';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
@@ -24,10 +25,25 @@ api.interceptors.request.use((config) => {
   if (csrfToken) {
     config.headers['X-CSRF-Token'] = csrfToken;
   }
+  if (typeof window !== 'undefined') {
+    config.headers['X-SpecPilot-Portal'] = window.location.pathname.startsWith('/client')
+      ? 'client'
+      : 'manager';
+  }
   if (config.data instanceof FormData) {
     delete config.headers['Content-Type'];
   }
   return config;
+});
+
+api.interceptors.response.use(response => {
+  if (response.config?.method !== 'get') clearWorkspaceCache();
+  return response;
+}, error => {
+  if ([401, 403].includes(error.response?.status) || error.config?.method !== 'get') {
+    clearWorkspaceCache();
+  }
+  return Promise.reject(error);
 });
 
 export function normalizeApiError(error) {

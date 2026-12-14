@@ -127,7 +127,7 @@ export default function RegisterPage() {
       footer={
         <>
           Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-[#1E4F91] hover:text-[#163B70] hover:underline">
+          <Link to="/login" className="font-semibold text-brand-primary hover:text-brand-dark hover:underline">
             Sign In
           </Link>
         </>

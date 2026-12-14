@@ -102,8 +102,8 @@ export default function ResetPasswordPage() {
   if (sessionState === 'checking') {
     return (
       <AuthShell title="Verifying reset session" subtitle="Please wait while we validate your security token.">
-        <div className="flex flex-col items-center justify-center py-8 text-[#64748B]">
-          <Icon name="loader" className="h-6 w-6 animate-spin text-[#1E4F91]" />
+        <div className="flex flex-col items-center justify-center py-8 text-brand-muted">
+          <Icon name="loader" className="h-6 w-6 animate-spin text-brand-primary" />
           <p className="mt-3 text-sm">Checking authorization...</p>
         </div>
       </AuthShell>
@@ -124,7 +124,7 @@ export default function ResetPasswordPage() {
             Request New Verification Code
           </PrimaryButton>
           <div className="text-center">
-            <Link to="/login" className="text-xs font-semibold text-[#1E4F91] hover:underline">
+            <Link to="/login" className="text-xs font-semibold text-brand-primary hover:underline">
               Back to Sign In
             </Link>
           </div>
@@ -167,7 +167,7 @@ export default function ResetPasswordPage() {
           : 'Create a strong new password for your Manager account.'
       }
       footer={
-        <Link to="/login" className="font-semibold text-[#1E4F91] hover:text-[#163B70] hover:underline">
+        <Link to="/login" className="font-semibold text-brand-primary hover:text-brand-dark hover:underline">
           Back to Sign In
         </Link>
       }

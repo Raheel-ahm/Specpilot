@@ -26,7 +26,7 @@ export default function ProjectsPage() {
       />
 
       {projects === null ? (
-        <p className="text-sm text-slate-500">Loading...</p>
+        <p className="text-sm text-stone-500">Loading...</p>
       ) : projects.length === 0 ? (
         <Card>
           <EmptyState
@@ -41,17 +41,17 @@ export default function ProjectsPage() {
             <Card key={p.id} className="flex flex-col p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="font-mono text-xs text-slate-400">{p.id}</p>
-                  <h3 className="mt-1 truncate font-medium text-slate-900">{p.name}</h3>
+                  <p className="font-mono text-xs text-stone-400">{p.id}</p>
+                  <h3 className="mt-1 truncate font-medium text-stone-900">{p.name}</h3>
                 </div>
                 <Badge tone={p.ownerId === user.id ? 'blue' : 'violet'}>{p.ownerId === user.id ? 'Owner' : 'Client'}</Badge>
               </div>
-              <p className="mt-2 line-clamp-2 text-sm text-slate-500">{p.description || 'No description'}</p>
-              <div className="mt-4 flex items-center gap-1.5 text-xs text-slate-500">
+              <p className="mt-2 line-clamp-2 text-sm text-stone-500">{p.description || 'No description'}</p>
+              <div className="mt-4 flex items-center gap-1.5 text-xs text-stone-500">
                 <Icon name="user" className="h-3.5 w-3.5" />
                 {p.clients.length ? p.clients.join(', ') : 'No client invited'}
               </div>
-              <div className="mt-5 flex items-center gap-2 border-t border-slate-100 pt-4">
+              <div className="mt-5 flex items-center gap-2 border-t border-stone-100 pt-4">
                 <Link to={`/projects/${p.id}`} className="flex-1">
                   <Button variant="primary" size="sm" className="w-full">
                     Open <Icon name="arrowRight" className="h-3.5 w-3.5" />
@@ -112,7 +112,7 @@ function CreateProjectModal({ open, onClose, onCreated }) {
           value={form.description}
           onChange={(e) => setForm({ ...form, description: e.target.value })}
         />
-        <p className="text-xs text-slate-500">A unique project ID is generated automatically.</p>
+        <p className="text-xs text-stone-500">A unique project ID is generated automatically.</p>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
           <Button type="submit" disabled={loading}>{loading ? 'Creating...' : 'Create project'}</Button>
@@ -139,7 +139,7 @@ function InviteModal({ project, onClose, onInvited }) {
     <Modal open={!!project} title={`Invite client to ${project?.name || ''}`} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <Input label="Client email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="client@company.com" />
-        <p className="text-xs text-slate-500">The client receives an email with a link to join project {project?.id}.</p>
+        <p className="text-xs text-stone-500">The client receives an email with a link to join project {project?.id}.</p>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
           <Button type="submit" icon="send" disabled={loading}>{loading ? 'Sending...' : 'Send invite'}</Button>

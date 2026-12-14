@@ -142,7 +142,7 @@ export default function ClientVerifyOtpPage() {
         <Link
           to="/client/forgot-password"
           state={{ email }}
-          className="font-semibold text-[#1E4F91] hover:text-[#163B70] hover:underline"
+          className="font-semibold text-brand-primary hover:text-brand-dark hover:underline"
         >
           Change email address
         </Link>
@@ -150,7 +150,7 @@ export default function ClientVerifyOtpPage() {
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
-          <label className="mb-2 block text-xs font-semibold text-[#172B4D]">
+          <label className="mb-2 block text-xs font-semibold text-brand-text">
             6-digit verification code
           </label>
           <div className="grid grid-cols-6 gap-2" onPaste={handlePaste}>
@@ -168,10 +168,10 @@ export default function ClientVerifyOtpPage() {
                 disabled={verifying}
                 onChange={(e) => handleChange(idx, e.target.value)}
                 onKeyDown={(e) => handleKeyDown(idx, e)}
-                className={`h-11 w-full rounded-lg border text-center font-mono text-base font-bold text-[#172B4D] outline-none transition ${
+                className={`h-11 w-full rounded-lg border text-center font-mono text-base font-bold text-brand-text outline-none transition ${
                   error
                     ? 'border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-100'
-                    : 'border-slate-300 focus:border-[#1E4F91] focus:ring-2 focus:ring-[#1E4F91]/15'
+                    : 'border-stone-300 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15'
                 }`}
               />
             ))}
@@ -182,7 +182,7 @@ export default function ClientVerifyOtpPage() {
               <span>{error}</span>
             </p>
           )}
-          <p className="mt-2 text-[11px] text-[#64748B]">
+          <p className="mt-2 text-[11px] text-brand-muted">
             This code expires in 5 minutes and can only be used once.
           </p>
         </div>
@@ -191,13 +191,13 @@ export default function ClientVerifyOtpPage() {
           Verify Code
         </PrimaryButton>
 
-        <div className="flex items-center justify-between pt-1 text-xs text-[#64748B]">
+        <div className="flex items-center justify-between pt-1 text-xs text-brand-muted">
           <span>Didn&apos;t receive the email?</span>
           <button
             type="button"
             disabled={cooldown > 0 || resending}
             onClick={handleResend}
-            className="font-semibold text-[#1E4F91] hover:text-[#163B70] hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
+            className="font-semibold text-brand-primary hover:text-brand-dark hover:underline disabled:cursor-not-allowed disabled:text-stone-400 disabled:no-underline"
           >
             {resending ? 'Sending...' : cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend Code'}
           </button>

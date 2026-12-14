@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <linearGradient id="brand" x1="0%" y1="21%" x2="100%" y2="79%">
+    <stop stop-color="#0f172a"/>
+    <stop offset=".6" stop-color="#1e293b"/>
+    <stop offset="1" stop-color="#1e3a8a"/>
+  </linearGradient>
+  <rect width="40" height="40" rx="12" fill="url(#brand)"/>
+  <g transform="translate(8 8)" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3L3 7.5 12 12l9-4.5L12 3z"/>
+    <path d="M3 12l9 4.5 9-4.5"/>
+    <path d="M3 16.5L12 21l9-4.5"/>
+  </g>
+</svg>

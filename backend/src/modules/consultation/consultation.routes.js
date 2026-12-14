@@ -2,6 +2,9 @@
 const router = require('express').Router();
 const ctrl = require('./consultation.controller');
 
-router.get('/', ctrl.index);
+const { protect, clientOnly } = require('../../middleware/auth');
+
+router.get('/', protect, clientOnly, ctrl.history);
+router.post('/message', protect, clientOnly, ctrl.message);
 
 module.exports = router;

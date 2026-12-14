@@ -69,6 +69,7 @@ router.post(
 
 // Client Project Summary & Read-Only Shared Requirements (Project-Level Authorization Enforced)
 router.get('/projects/:projectId/summary', protect, clientOnly, ctrl.getClientProjectSummary);
+router.post('/projects/:projectId/requirements/:candidateId/clarification', protect, clientOnly, ctrl.replyToClarification);
 router.get('/projects/:projectId/requirements', protect, clientOnly, ctrl.listClientSharedRequirements);
 
 // Client Notifications (Real MongoDB Events)

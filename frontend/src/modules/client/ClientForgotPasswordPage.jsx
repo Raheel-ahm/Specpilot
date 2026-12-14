@@ -62,7 +62,7 @@ export default function ClientForgotPasswordPage() {
       footer={
         <Link
           to="/client/login"
-          className="inline-flex items-center gap-1.5 font-semibold text-[#1E4F91] hover:text-[#163B70] hover:underline"
+          className="inline-flex items-center gap-1.5 font-semibold text-brand-primary hover:text-brand-dark hover:underline"
         >
           <Icon name="arrowLeft" className="h-3.5 w-3.5" />
           <span>Back to Client Sign In</span>

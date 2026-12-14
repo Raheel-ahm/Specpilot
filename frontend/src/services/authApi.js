@@ -1,8 +1,8 @@
+import { readOnce } from '../api/workspaceCache';
 import api from '../api/client';
 
 export async function ensureCsrfToken() {
-  const { data } = await api.get('/auth/csrf-token');
-  return data;
+  return readOnce('/auth/csrf-token', () => api.get('/auth/csrf-token').then(r => r.data));
 }
 
 export async function registerManager({ name, email, password, confirmPassword }) {
@@ -30,8 +30,7 @@ export async function fetchCurrentUser() {
 }
 
 export async function fetchSessionUser() {
-  const { data } = await api.get('/auth/session');
-  return data;
+  return readOnce('/auth/session', () => api.get('/auth/session').then(r => r.data));
 }
 
 export async function logoutManager() {

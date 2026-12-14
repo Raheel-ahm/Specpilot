@@ -222,14 +222,14 @@ export default function VerifyOtpPage() {
           <Link
             to="/forgot-password"
             state={{ email: context.email }}
-            className="font-semibold text-[#1E4F91] hover:text-[#163B70] hover:underline"
+            className="font-semibold text-brand-primary hover:text-brand-dark hover:underline"
           >
             Change Email
           </Link>
-          <span className="text-slate-300">|</span>
+          <span className="text-stone-300">|</span>
           <Link
             to="/login"
-            className="font-semibold text-[#64748B] hover:text-[#172B4D] hover:underline"
+            className="font-semibold text-brand-muted hover:text-brand-text hover:underline"
           >
             Back to Sign In
           </Link>
@@ -239,7 +239,7 @@ export default function VerifyOtpPage() {
       <form onSubmit={handleVerify} noValidate className="space-y-4">
 
         <div>
-          <label className="mb-2 block text-xs font-semibold text-[#172B4D]">
+          <label className="mb-2 block text-xs font-semibold text-brand-text">
             Verification code
           </label>
           <div
@@ -264,10 +264,10 @@ export default function VerifyOtpPage() {
                 aria-label={`Digit ${idx + 1} of ${OTP_LENGTH}`}
                 onChange={(e) => handleDigitChange(idx, e.target.value)}
                 onKeyDown={(e) => handleKeyDown(idx, e)}
-                className={`h-12 w-full rounded-lg border bg-white text-center text-lg font-bold text-[#172B4D] outline-none transition ${
+                className={`h-12 w-full rounded-lg border bg-white text-center text-lg font-bold text-brand-text outline-none transition ${
                   fieldError
                     ? 'border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-100'
-                    : 'border-slate-300 focus:border-[#1E4F91] focus:ring-2 focus:ring-[#1E4F91]/20'
+                    : 'border-stone-300 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20'
                 }`}
               />
             ))}
@@ -281,12 +281,12 @@ export default function VerifyOtpPage() {
         </div>
 
         {/* Expiry and Resend Information */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-xs">
-          <span className="flex items-center gap-1.5 text-[#64748B]">
-            <Icon name="clock" className="h-3.5 w-3.5 text-[#1E4F91]" />
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-xs">
+          <span className="flex items-center gap-1.5 text-brand-muted">
+            <Icon name="clock" className="h-3.5 w-3.5 text-brand-primary" />
             {expiresIn > 0 ? (
               <span>
-                Expires in <strong className="font-semibold text-[#172B4D]">{formatTimer(expiresIn)}</strong>
+                Expires in <strong className="font-semibold text-brand-text">{formatTimer(expiresIn)}</strong>
               </span>
             ) : (
               <span className="font-medium text-red-600">Code expired — request a new one</span>
@@ -297,7 +297,7 @@ export default function VerifyOtpPage() {
             type="button"
             disabled={cooldown > 0 || resending}
             onClick={handleResend}
-            className="inline-flex items-center gap-1 font-semibold text-[#1E4F91] transition-colors hover:text-[#163B70] disabled:cursor-not-allowed disabled:text-slate-400"
+            className="inline-flex items-center gap-1 font-semibold text-brand-primary transition-colors hover:text-brand-dark disabled:cursor-not-allowed disabled:text-stone-400"
           >
             <Icon name="refresh" className={`h-3.5 w-3.5 ${resending ? 'animate-spin' : ''}`} />
             <span>

@@ -90,52 +90,52 @@ export default function ClientSettingsPage() {
   return (
     <div className="grid gap-6 lg:grid-cols-12">
       {/* Client Profile Card */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-5">
-        <div className="mb-4 border-b border-slate-100 pb-3.5">
-          <h2 className="text-sm font-bold text-[#172B4D]">Client Profile</h2>
-          <p className="mt-0.5 text-xs text-[#64748B]">Your SpecPilot Client account details</p>
+      <section className="rounded-xl border border-stone-200 bg-white p-6 shadow-sm lg:col-span-5">
+        <div className="mb-4 border-b border-stone-100 pb-3.5">
+          <h2 className="text-sm font-bold text-brand-text">Client Profile</h2>
+          <p className="mt-0.5 text-xs text-brand-muted">Your SpecPilot Client account details</p>
         </div>
 
-        <dl className="divide-y divide-slate-100 text-sm">
+        <dl className="divide-y divide-stone-100 text-sm">
           <div className="py-3">
-            <dt className="text-xs font-medium text-[#64748B]">Full Name</dt>
-            <dd className="mt-0.5 font-semibold text-[#172B4D]">{clientUser?.name}</dd>
+            <dt className="text-xs font-medium text-brand-muted">Full Name</dt>
+            <dd className="mt-0.5 font-semibold text-brand-text">{clientUser?.name}</dd>
           </div>
           <div className="py-3">
-            <dt className="text-xs font-medium text-[#64748B]">Email Address</dt>
-            <dd className="mt-0.5 font-medium text-[#172B4D]">{clientUser?.email}</dd>
+            <dt className="text-xs font-medium text-brand-muted">Email Address</dt>
+            <dd className="mt-0.5 font-medium text-brand-text">{clientUser?.email}</dd>
           </div>
           <div className="py-3">
-            <dt className="text-xs font-medium text-[#64748B]">Portal Role</dt>
-            <dd className="mt-0.5 font-medium text-[#172B4D]">Client (Invitation-Only)</dd>
+            <dt className="text-xs font-medium text-brand-muted">Portal Role</dt>
+            <dd className="mt-0.5 font-medium text-brand-text">Client (Invitation-Only)</dd>
           </div>
           <div className="py-3">
-            <dt className="text-xs font-medium text-[#64748B]">Authorized Projects</dt>
-            <dd className="mt-0.5 font-medium text-[#172B4D]">{projects.length} assigned project(s)</dd>
+            <dt className="text-xs font-medium text-brand-muted">Authorized Projects</dt>
+            <dd className="mt-0.5 font-medium text-brand-text">{projects.length} assigned project(s)</dd>
           </div>
           <div className="py-3">
-            <dt className="text-xs font-medium text-[#64748B]">Account Activated</dt>
-            <dd className="mt-0.5 font-medium text-[#172B4D]">{formatDate(clientUser?.activatedAt)}</dd>
+            <dt className="text-xs font-medium text-brand-muted">Account Activated</dt>
+            <dd className="mt-0.5 font-medium text-brand-text">{formatDate(clientUser?.activatedAt)}</dd>
           </div>
         </dl>
 
-        <div className="mt-5 border-t border-slate-100 pt-4">
+        <div className="mt-5 border-t border-stone-100 pt-4">
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-[#172B4D] transition-colors hover:bg-[#F4F6F9]"
+            className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-stone-300 bg-white px-4 text-xs font-semibold text-brand-text transition-colors hover:bg-brand-bg"
           >
-            <Icon name="logout" className="h-3.5 w-3.5 text-[#64748B]" />
+            <Icon name="logout" className="h-3.5 w-3.5 text-brand-muted" />
             <span>Sign Out of Client Portal</span>
           </button>
         </div>
       </section>
 
       {/* Change Password Card */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-7">
-        <div className="mb-4 border-b border-slate-100 pb-3.5">
-          <h2 className="text-sm font-bold text-[#172B4D]">Change Password</h2>
-          <p className="mt-0.5 text-xs text-[#64748B]">
+      <section className="rounded-xl border border-stone-200 bg-white p-6 shadow-sm lg:col-span-7">
+        <div className="mb-4 border-b border-stone-100 pb-3.5">
+          <h2 className="text-sm font-bold text-brand-text">Change Password</h2>
+          <p className="mt-0.5 text-xs text-brand-muted">
             Update your Client portal password using a strong combination of characters.
           </p>
         </div>
@@ -199,7 +199,7 @@ export default function ClientSettingsPage() {
           </div>
 
           <div className="pt-1 sm:max-w-[220px]">
-            <PrimaryButton type="submit" loading={saving} loadingText="Updating password...">
+            <PrimaryButton dashboard type="submit" loading={saving} loadingText="Updating password...">
               Update Password
             </PrimaryButton>
           </div>

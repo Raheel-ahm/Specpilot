@@ -1,4 +1,3 @@
-const crypto = require('crypto');
 const axios = require('axios');
 const Project = require('../models/Project');
 const ProjectFile = require('../models/ProjectFile');
@@ -6,6 +5,7 @@ const DocumentExtraction = require('../models/DocumentExtraction');
 const DocumentExtractionSection = require('../models/DocumentExtractionSection');
 const DocumentProcessingJob = require('../models/DocumentProcessingJob');
 const { readGridFSBuffer } = require('./gridfsService');
+const { getLocalExtractionHealth, processDocumentLocally } = require('./localDocumentExtractor');
 const {
   createClientNotification,
   pushProjectActivity,
@@ -15,43 +15,10 @@ const { enqueueNlpProcessing, cleanupDocumentNlpData } = require('./nlpProcessin
 
 const AI_SERVICE_URL = (process.env.AI_SERVICE_URL || 'http://localhost:8000').replace(/\/$/, '');
 const EXTRACTION_CONCURRENCY = Math.max(1, Math.min(Number(process.env.EXTRACTION_CONCURRENCY) || 2, 6));
-const EXTRACTION_TIMEOUT_MS = Math.max(15000, Number(process.env.EXTRACTION_TIMEOUT_MS) || 120000);
 const MAX_PARENT_TEXT_CHARS = 500000; // Keep parent summary well below 16MB MongoDB BSON limit
 
 let activeWorkers = 0;
 let drainScheduled = false;
-
-function getInternalServiceSecret() {
-  return (process.env.AI_SERVICE_SECRET || '').trim();
-}
-
-function buildMultipartRequest({ buffer, filename, mimeType, fields = {} }) {
-  const boundary = `----SpecPilotInternal${crypto.randomBytes(10).toString('hex')}`;
-  const chunks = [];
-
-  for (const [key, val] of Object.entries(fields)) {
-    chunks.push(Buffer.from(`--${boundary}\r\n`));
-    chunks.push(Buffer.from(`Content-Disposition: form-data; name="${key}"\r\n\r\n`));
-    chunks.push(Buffer.from(String(val ?? '')));
-    chunks.push(Buffer.from('\r\n'));
-  }
-
-  const safeName = String(filename || 'document').replace(/["\\\r\n]/g, '_');
-  chunks.push(Buffer.from(`--${boundary}\r\n`));
-  chunks.push(
-    Buffer.from(
-      `Content-Disposition: form-data; name="file"; filename="${safeName}"\r\n` +
-        `Content-Type: ${mimeType || 'application/octet-stream'}\r\n\r\n`
-    )
-  );
-  chunks.push(buffer);
-  chunks.push(Buffer.from(`\r\n--${boundary}--\r\n`));
-
-  return {
-    body: Buffer.concat(chunks),
-    contentType: `multipart/form-data; boundary=${boundary}`,
-  };
-}
 
 function sanitizeProcessingError(err) {
   if (err?.response?.data?.detail) {
@@ -230,35 +197,11 @@ async function executeJob(job) {
   ]);
 
   try {
-    const secret = getInternalServiceSecret();
-    if (!secret || secret.length < 24) {
-      const cfgErr = new Error('Internal document processing service token is not configured.');
-      cfgErr.code = 'AI_SERVICE_UNCONFIGURED';
-      throw cfgErr;
-    }
-
     const fileBuffer = await readGridFSBuffer(fileDoc.gridFsFileId);
-    const multipart = buildMultipartRequest({
-      buffer: fileBuffer,
+    const result = await processDocumentLocally({
       filename: fileDoc.originalName,
-      mimeType: fileDoc.mimeType,
-      fields: {
-        documentId: fileDoc._id.toString(),
-        projectId: fileDoc.projectId,
-      },
+      buffer: fileBuffer,
     });
-
-    const response = await axios.post(`${AI_SERVICE_URL}/internal/extract`, multipart.body, {
-      timeout: EXTRACTION_TIMEOUT_MS,
-      maxBodyLength: Infinity,
-      maxContentLength: Infinity,
-      headers: {
-        'Content-Type': multipart.contentType,
-        'X-Internal-Service-Token': secret,
-      },
-    });
-
-    const result = response.data;
     const finalStatus = result.needsReview ? 'Needs Review' : 'Completed';
     const rawText = String(result.rawText || '');
     const cleanedText = String(result.cleanedText || '');
@@ -509,6 +452,7 @@ async function cleanupDocumentProcessingData(documentId, projectObjectId = null)
 module.exports = {
   AI_SERVICE_URL,
   checkAiServiceHealth,
+  getLocalExtractionHealth,
   enqueueDocumentProcessing,
   recoverInterruptedJobs,
   cleanupDocumentProcessingData,

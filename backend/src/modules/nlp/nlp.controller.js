@@ -74,7 +74,6 @@ function serializeRequirementForManager(doc, relatedLookup = null) {
     normalizedSentence: doc.normalizedSentence,
     editedSentence: doc.editedSentence || null,
     displaySentence: doc.editedSentence || doc.originalSentence,
-    category: doc.category || 'Functional',
     actor: doc.actor ?? null,
     action: doc.action ?? null,
     object: doc.object ?? null,
@@ -89,6 +88,7 @@ function serializeRequirementForManager(doc, relatedLookup = null) {
     reviewedBy: doc.reviewedBy ? String(doc.reviewedBy._id || doc.reviewedBy) : null,
     reviewedAt: doc.reviewedAt || null,
     rejectionReason: doc.rejectionReason || '',
+    clarificationReplies: doc.clarificationReplies || [],
     sharedWithClient: Boolean(doc.sharedWithClient),
     sharedAt: doc.sharedAt || null,
     createdAt: doc.createdAt,
@@ -428,9 +428,6 @@ exports.acceptRequirement = async (req, res, next) => {
     doc.reviewedBy = req.user._id;
     doc.reviewedAt = new Date();
     doc.rejectionReason = '';
-    if (req.body?.category && ['Functional', 'Non-Functional'].includes(req.body.category)) {
-      doc.category = req.body.category;
-    }
     await doc.save();
 
     await pushProjectActivity(project._id, {
@@ -468,20 +465,13 @@ exports.editRequirement = async (req, res, next) => {
       });
     }
 
-    const requestedCategory =
-      req.body?.category && ['Functional', 'Non-Functional'].includes(req.body.category)
-        ? req.body.category
-        : null;
-    const explicitCategoryOverride =
-      requestedCategory && requestedCategory !== doc.category ? requestedCategory : null;
-
     doc.reviewStatus = 'Edited';
     doc.reviewedBy = req.user._id;
     doc.reviewedAt = new Date();
     doc.rejectionReason = '';
 
-    // Preserve originalSentence untouched and re-run spaCy classification, ambiguity + project duplicate checks
-    const updated = await reanalyzeEditedRequirement(doc, editedSentence, explicitCategoryOverride);
+    // Preserve originalSentence untouched and re-run spaCy extraction, ambiguity + project duplicate checks
+    const updated = await reanalyzeEditedRequirement(doc, editedSentence);
 
     await pushProjectActivity(project._id, {
       action: 'requirement_edited',
@@ -553,6 +543,7 @@ exports.toggleShareRequirement = async (req, res, next) => {
       });
     }
 
+    const question = doc.ambiguityFlags?.[0]?.clarificationQuestion;
     doc.sharedWithClient = share;
     doc.sharedAt = share ? new Date() : null;
     doc.sharedBy = share ? req.user._id : null;
@@ -576,8 +567,11 @@ exports.toggleShareRequirement = async (req, res, next) => {
             project: project._id,
             projectId: project.projectId,
             category: 'requirements',
-            title: 'Approved Requirement Shared',
-            message: `${req.user.name} shared approved requirement ${doc.candidateId} in project ${project.projectId}.`,
+            requirementId: doc.candidateId,
+            title: question ? 'Ambiguous requirement · Clarification needed' : 'Approved Requirement Shared',
+            message: question
+              ? `${req.user.name} asks about ${doc.candidateId} in ${project.projectId}. ${question} Please send your clarification to the manager.`
+              : `${req.user.name} shared approved requirement ${doc.candidateId} in project ${project.projectId}.`,
           }).catch(() => {})
         )
       );
@@ -586,7 +580,7 @@ exports.toggleShareRequirement = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: share
-        ? `Requirement ${doc.candidateId} is now visible to the Client (read-only).`
+        ? question ? `Clarification requested for ${doc.candidateId}.` : `Requirement ${doc.candidateId} shared.`
         : `Requirement ${doc.candidateId} has been removed from Client view.`,
       requirement: serializeRequirementForManager(doc),
     });

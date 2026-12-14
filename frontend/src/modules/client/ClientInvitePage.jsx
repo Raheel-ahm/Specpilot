@@ -1,3 +1,4 @@
+import WorkspaceLoader from '../../components/WorkspaceLoader';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../../components/icons';
@@ -173,9 +174,9 @@ export default function ClientInvitePage({ previewMode = false }) {
     <div>
       {/* Development-Only State Switcher Bar */}
       {isDevPreview && (
-        <div className="border-b border-blue-200 bg-[#163B70] px-4 py-2 text-white">
+        <div className="border-b border-berry-200 bg-brand-dark px-4 py-2 text-white">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-blue-100">
+            <span className="text-xs font-semibold text-berry-100">
               DEV Preview &bull; Client Invitation UI States
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -190,8 +191,8 @@ export default function ClientInvitePage({ previewMode = false }) {
                   }}
                   className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                     viewState === st.id
-                      ? 'bg-white text-[#163B70]'
-                      : 'bg-white/10 text-blue-100 hover:bg-white/20'
+                      ? 'bg-white text-brand-dark'
+                      : 'bg-white/10 text-berry-100 hover:bg-white/20'
                   }`}
                 >
                   {st.label}
@@ -208,11 +209,7 @@ export default function ClientInvitePage({ previewMode = false }) {
           subtitle="Please wait while we verify your project invitation link."
           badge="Client Invitation"
         >
-          <div className="flex flex-col items-center justify-center py-10 text-[#64748B]">
-            <Icon name="loader" className="h-7 w-7 animate-spin text-[#1E4F91]" />
-            <p className="mt-3 text-sm font-medium text-[#172B4D]">Checking invitation status...</p>
-            <p className="mt-1 text-xs text-[#64748B]">Verifying project assignment and link validity.</p>
-          </div>
+          <WorkspaceLoader compact label="Checking your invitation" />
         </ClientAuthShell>
       )}
 
@@ -249,12 +246,12 @@ export default function ClientInvitePage({ previewMode = false }) {
           badge="Client Invitation"
         >
           <div className="space-y-4">
-            <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-4">
+            <div className="rounded-xl border border-mist-200 bg-mist-50/80 p-4">
               <div className="flex items-start gap-3">
-                <Icon name="clock" className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                <Icon name="clock" className="mt-0.5 h-5 w-5 shrink-0 text-mist-600" />
                 <div>
-                  <p className="text-sm font-semibold text-amber-900">This invitation has expired</p>
-                  <p className="mt-1 text-xs leading-relaxed text-amber-800">
+                  <p className="text-sm font-semibold text-mist-900">This invitation has expired</p>
+                  <p className="mt-1 text-xs leading-relaxed text-mist-800">
                     Please contact your Project Manager ({activeInvitation.managerName}) and ask them to use <strong>Resend Invitation</strong> to send you a new link.
                   </p>
                 </div>
@@ -274,12 +271,12 @@ export default function ClientInvitePage({ previewMode = false }) {
           badge="Client Invitation"
         >
           <div className="space-y-4">
-            <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4">
+            <div className="rounded-xl border border-berry-200 bg-berry-50/70 p-4">
               <div className="flex items-start gap-3">
-                <Icon name="checkCircle" className="mt-0.5 h-5 w-5 shrink-0 text-[#1E4F91]" />
+                <Icon name="checkCircle" className="mt-0.5 h-5 w-5 shrink-0 text-brand-primary" />
                 <div>
-                  <p className="text-sm font-semibold text-[#172B4D]">Account already active</p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#64748B]">
+                  <p className="text-sm font-semibold text-brand-text">Account already active</p>
+                  <p className="mt-1 text-xs leading-relaxed text-brand-muted">
                     This invitation for <strong>{activeInvitation.projectName}</strong> ({activeInvitation.projectId}) was already accepted. Sign in with your email and password to open your workspace.
                   </p>
                 </div>
@@ -302,12 +299,12 @@ export default function ClientInvitePage({ previewMode = false }) {
           badge="Client Invitation"
         >
           <div className="space-y-5">
-            <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-5 text-center">
+            <div className="rounded-xl border border-stone-200 bg-stone-50 p-5 text-center">
               <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200">
                 <Icon name="shieldCheck" className="h-6 w-6" />
               </div>
-              <p className="text-sm font-bold text-[#172B4D]">Welcome to {activeInvitation.projectName}</p>
-              <p className="mt-1 text-xs leading-relaxed text-[#64748B]">
+              <p className="text-sm font-bold text-brand-text">Welcome to {activeInvitation.projectName}</p>
+              <p className="mt-1 text-xs leading-relaxed text-brand-muted">
                 You can now sign in to the Client Portal using <strong>{activeInvitation.clientEmail}</strong> and the password you just created.
               </p>
             </div>
@@ -330,7 +327,7 @@ export default function ClientInvitePage({ previewMode = false }) {
             <Link
               to={clientLoginPath}
               state={{ email: activeInvitation.clientEmail }}
-              className="font-semibold text-[#1E4F91] hover:text-[#163B70] hover:underline"
+              className="font-semibold text-brand-primary hover:text-brand-dark hover:underline"
             >
               Sign in to Client Portal
             </Link>
@@ -339,7 +336,7 @@ export default function ClientInvitePage({ previewMode = false }) {
           <form onSubmit={handleAcceptExisting} noValidate className="space-y-4">
             <ProjectAssignmentCard invitation={activeInvitation} />
 
-            <div className="rounded-lg border border-blue-200 bg-blue-50/70 px-3.5 py-3 text-xs leading-relaxed text-[#163B70]">
+            <div className="rounded-lg border border-berry-200 bg-berry-50/70 px-3.5 py-3 text-xs leading-relaxed text-brand-dark">
               An active SpecPilot Client account already exists for <strong>{activeInvitation.clientEmail}</strong>.{' '}
               {authenticatedAsInvitedClient
                 ? 'Your current Client session is verified. Confirm below to add this project to your workspace.'
@@ -386,7 +383,7 @@ export default function ClientInvitePage({ previewMode = false }) {
               <Link
                 to={clientLoginPath}
                 state={{ email: activeInvitation.clientEmail }}
-                className="font-semibold text-[#1E4F91] hover:text-[#163B70] hover:underline"
+                className="font-semibold text-brand-primary hover:text-brand-dark hover:underline"
               >
                 Client Sign In
               </Link>
@@ -397,14 +394,14 @@ export default function ClientInvitePage({ previewMode = false }) {
             <ProjectAssignmentCard invitation={activeInvitation} />
 
             {/* Pre-filled Read-Only Client Identity */}
-            <div className="grid gap-3 rounded-lg border border-slate-200 bg-[#F8FAFC] p-3.5 sm:grid-cols-12">
+            <div className="grid gap-3 rounded-lg border border-stone-200 bg-stone-50 p-3.5 sm:grid-cols-12">
               <div className="sm:col-span-5">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Client Name</p>
-                <p className="mt-0.5 text-sm font-semibold text-[#172B4D]">{activeInvitation.clientName}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-brand-muted">Client Name</p>
+                <p className="mt-0.5 text-sm font-semibold text-brand-text">{activeInvitation.clientName}</p>
               </div>
               <div className="min-w-0 sm:col-span-7">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Client Email</p>
-                <p className="mt-0.5 break-all text-sm font-medium text-[#172B4D]">{activeInvitation.clientEmail}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-brand-muted">Client Email</p>
+                <p className="mt-0.5 break-all text-sm font-medium text-brand-text">{activeInvitation.clientEmail}</p>
               </div>
             </div>
 
@@ -466,17 +463,17 @@ export default function ClientInvitePage({ previewMode = false }) {
 
 function ProjectAssignmentCard({ invitation }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(23,43,77,0.04)]">
+    <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-[0_1px_2px_rgba(36,35,32,0.04)]">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-brand-muted">
           Assigned Project
         </span>
-        <span className="rounded bg-[#F4F6F9] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1E4F91] ring-1 ring-slate-200">
+        <span className="rounded bg-brand-bg px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-primary ring-1 ring-stone-200">
           {invitation.projectId}
         </span>
       </div>
-      <p className="mt-1.5 text-sm font-bold text-[#172B4D]">{invitation.projectName}</p>
-      <p className="mt-1 text-xs leading-relaxed text-[#64748B]">{invitation.projectDescription}</p>
+      <p className="mt-1.5 text-sm font-bold text-brand-text">{invitation.projectName}</p>
+      <p className="mt-1 text-xs leading-relaxed text-brand-muted">{invitation.projectDescription}</p>
     </div>
   );
 }

@@ -19,6 +19,7 @@ const clientNotificationSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    requirementId: String,
     category: {
       type: String,
       enum: ['invitation', 'requirements', 'consultation', 'files', 'project'],

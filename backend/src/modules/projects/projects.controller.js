@@ -1,3 +1,4 @@
+const RequirementCandidate = require('../../models/RequirementCandidate');
 const Project = require('../../models/Project');
 const ProjectInvitation = require('../../models/ProjectInvitation');
 const ProjectFile = require('../../models/ProjectFile');
@@ -122,10 +123,21 @@ exports.listProjects = async (req, res, next) => {
       .sort({ createdAt: -1 });
 
     const projectObjectIds = projects.map((p) => p._id);
-    const [invitations, fileStatsMap] = await Promise.all([
+    const includeReviews = req.query.overview === 'true';
+    const [invitations, fileStatsMap, reviews] = await Promise.all([
       ProjectInvitation.find({ project: { $in: projectObjectIds } }).sort({ createdAt: -1 }),
       getFileStatsByProjectIds(projectObjectIds),
+      includeReviews && projectObjectIds.length ? RequirementCandidate.aggregate([
+        { $match: { project: { $in: projectObjectIds } } },
+        { $group: {
+          _id: '$project',
+          total: { $sum: 1 },
+          rejected: { $sum: { $cond: [{ $eq: ['$reviewStatus', 'Rejected'] }, 1, 0] } },
+          pending: { $sum: { $cond: [{ $eq: ['$reviewStatus', 'Pending'] }, 1, 0] } },
+        } },
+      ]) : [],
     ]);
+    const counts = new Map(reviews.map(({ _id, total, pending, rejected }) => [String(_id), { total, pending, rejected }]));
 
     const latestByProject = new Map();
     for (const inv of invitations) {
@@ -146,7 +158,12 @@ exports.listProjects = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      projects: items,
+      projects: includeReviews ? items.map((item, i) => ({
+        ...item,
+        reviews: counts.get(item.id) || { total: 0, pending: 0, rejected: 0 },
+        recentActivity: (projects[i].activityLog || []).slice(0, 5).map(({ message, timestamp, category }) =>
+          ({ message, timestamp, category })),
+      })) : items,
     });
   } catch (err) {
     return next(err);

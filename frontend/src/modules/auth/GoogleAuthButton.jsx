@@ -56,20 +56,20 @@ export default function GoogleAuthButton({ intent = 'login', disabled = false })
   return (
     <div className="mt-4">
       <div className="relative my-4 flex items-center">
-        <div className="flex-1 border-t border-slate-200" />
-        <span className="px-3 text-xs font-medium text-[#64748B]">or</span>
-        <div className="flex-1 border-t border-slate-200" />
+        <div className="flex-1 border-t border-stone-200" />
+        <span className="px-3 text-xs font-medium text-brand-muted">or</span>
+        <div className="flex-1 border-t border-stone-200" />
       </div>
 
       <button
         type="button"
         disabled={disabled || redirecting}
         onClick={handleClick}
-        className="flex h-10 w-full items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-[#172B4D] shadow-[0_1px_2px_rgba(23,43,77,0.04)] transition-colors hover:border-slate-400 hover:bg-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#3478C5] focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-65"
+        className="flex h-10 w-full items-center justify-center gap-2.5 rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium text-brand-text shadow-[0_1px_2px_rgba(36,35,32,0.04)] transition-colors hover:border-stone-400 hover:bg-stone-50 focus:outline-none focus:ring-2 focus:ring-brand-accent focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-65"
       >
         {redirecting ? (
           <>
-            <Icon name="loader" className="h-4 w-4 animate-spin text-[#1E4F91]" />
+            <Icon name="loader" className="h-4 w-4 animate-spin text-brand-primary" />
             <span>Connecting to Google...</span>
           </>
         ) : (

@@ -94,14 +94,14 @@ export default function AcquisitionPage() {
         onClick={() => inputRef.current?.click()}
         className={cx(
           'flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-10 text-center transition',
-          dragging ? 'border-slate-900 bg-slate-100' : 'border-slate-200 bg-white hover:border-slate-300'
+          dragging ? 'border-stone-900 bg-stone-100' : 'border-stone-200 bg-white hover:border-stone-300'
         )}
       >
-        <div className="mb-3 rounded-full bg-slate-100 p-3 text-slate-600">
+        <div className="mb-3 rounded-full bg-stone-100 p-3 text-stone-600">
           <Icon name="upload" className="h-5 w-5" />
         </div>
-        <p className="text-sm font-medium text-slate-900">Drop files here or click to browse</p>
-        <p className="mt-1 text-xs text-slate-500">PDF, DOCX, TXT, PNG or JPG, up to {MAX_MB} MB each</p>
+        <p className="text-sm font-medium text-stone-900">Drop files here or click to browse</p>
+        <p className="mt-1 text-xs text-stone-500">PDF, DOCX, TXT, PNG or JPG, up to {MAX_MB} MB each</p>
         <input
           ref={inputRef}
           type="file"
@@ -119,12 +119,12 @@ export default function AcquisitionPage() {
         <div className="mt-4 space-y-2">
           {queue.map((q) => (
             <Card key={q.id} className="flex items-center gap-3 px-4 py-2.5">
-              <Icon name="file" className="h-4 w-4 text-slate-400" />
-              <span className="flex-1 truncate text-sm text-slate-700">{q.name}</span>
+              <Icon name="file" className="h-4 w-4 text-stone-400" />
+              <span className="flex-1 truncate text-sm text-stone-700">{q.name}</span>
               <span
                 className={cx(
                   'text-xs',
-                  q.step === 'error' ? 'text-red-600' : q.step === 'done' ? 'text-emerald-600' : 'text-slate-500'
+                  q.step === 'error' ? 'text-red-600' : q.step === 'done' ? 'text-emerald-600' : 'text-stone-500'
                 )}
               >
                 {q.step === 'uploading' && 'Uploading...'}
@@ -137,13 +137,13 @@ export default function AcquisitionPage() {
         </div>
       )}
 
-      <h2 className="mb-3 mt-8 text-sm font-semibold text-slate-900">Upload history</h2>
+      <h2 className="mb-3 mt-8 text-sm font-semibold text-stone-900">Upload history</h2>
       <Card className="overflow-hidden">
         {sources.length === 0 ? (
           <EmptyState icon="file" title="No documents yet" description="Uploaded files and approved consultation transcripts appear here." />
         ) : (
           <table className="w-full text-sm">
-            <thead className="border-b border-slate-100 bg-slate-50 text-left text-xs text-slate-500">
+            <thead className="border-b border-stone-100 bg-stone-50 text-left text-xs text-stone-500">
               <tr>
                 <th className="px-4 py-2.5 font-medium">File</th>
                 <th className="px-4 py-2.5 font-medium">Type</th>
@@ -152,19 +152,19 @@ export default function AcquisitionPage() {
                 <th className="px-4 py-2.5" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-stone-100">
               {sources.map((s) => (
-                <tr key={s.id} className="hover:bg-slate-50">
-                  <td className="max-w-xs truncate px-4 py-2.5 text-slate-800">{s.name}</td>
+                <tr key={s.id} className="hover:bg-stone-50">
+                  <td className="max-w-xs truncate px-4 py-2.5 text-stone-800">{s.name}</td>
                   <td className="px-4 py-2.5"><Badge tone={KIND_TONE[s.kind]}>{s.kind}</Badge></td>
-                  <td className="px-4 py-2.5 text-slate-500">{fmtSize(s.size)}</td>
-                  <td className="px-4 py-2.5 text-slate-500">{new Date(s.createdAt).toLocaleString()}</td>
+                  <td className="px-4 py-2.5 text-stone-500">{fmtSize(s.size)}</td>
+                  <td className="px-4 py-2.5 text-stone-500">{new Date(s.createdAt).toLocaleString()}</td>
                   <td className="px-4 py-2.5">
                     <div className="flex justify-end gap-1">
-                      <button onClick={() => setPreview(s)} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="View text">
+                      <button onClick={() => setPreview(s)} className="rounded p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700" title="View text">
                         <Icon name="file" />
                       </button>
-                      <button onClick={() => remove(s.id)} className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600" title="Delete">
+                      <button onClick={() => remove(s.id)} className="rounded p-1.5 text-stone-400 hover:bg-red-50 hover:text-red-600" title="Delete">
                         <Icon name="trash" />
                       </button>
                     </div>
@@ -177,8 +177,8 @@ export default function AcquisitionPage() {
       </Card>
 
       <Modal open={!!preview} title={preview?.name} onClose={() => setPreview(null)}>
-        <p className="mb-2 text-xs text-slate-500">Normalised text, {preview?.text.length} characters</p>
-        <div className="max-h-80 overflow-y-auto rounded-md bg-slate-50 p-3 text-sm leading-relaxed text-slate-700">{preview?.text}</div>
+        <p className="mb-2 text-xs text-stone-500">Normalised text, {preview?.text.length} characters</p>
+        <div className="max-h-80 overflow-y-auto rounded-md bg-stone-50 p-3 text-sm leading-relaxed text-stone-700">{preview?.text}</div>
       </Modal>
     </>
   );
