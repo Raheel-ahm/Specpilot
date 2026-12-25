@@ -5,8 +5,8 @@ const Consultation = require('./consultation.model');
 
 const validId = value => typeof value === 'string' && /^[a-f0-9]{24}$/i.test(value);
 
-function canAccess(projectId, clientId) {
-  return Project.exists({ _id: projectId, $or: [{ clientId }, { clients: clientId }] });
+function accessibleProject(projectId, clientId) {
+  return Project.findOne({ _id: projectId, $or: [{ clientId }, { clients: clientId }] }, 'name description');
 }
 
 function serialize(session) {
@@ -23,7 +23,8 @@ exports.history = async (req, res, next) => {
   try {
     const { projectId } = req.query;
     const clientId = req.user._id;
-    if (!validId(projectId) || !await canAccess(projectId, clientId)) {
+    const project = validId(projectId) && await accessibleProject(projectId, clientId);
+    if (!project) {
       return res.status(404).json({ success: false, message: 'Project not found.' });
     }
     const sessions = await Consultation.find({ projectId, clientId, mode: 'chat' }).sort({ updatedAt: -1 });
@@ -43,7 +44,8 @@ exports.message = async (req, res, next) => {
 
   try {
     const clientId = req.user._id;
-    if (!await canAccess(projectId, clientId)) {
+    const project = await accessibleProject(projectId, clientId);
+    if (!project) {
       return res.status(404).json({ success: false, message: 'Project not found.' });
     }
     const scope = { projectId, clientId, mode: 'chat', status: 'in_progress' };
@@ -64,7 +66,10 @@ exports.message = async (req, res, next) => {
       role: turn.role, content: turn.text,
     }));
     const timestamp = new Date();
-    const { data } = await axios.post('/ai/consultation/question', { message: text, history }, {
+    const { data } = await axios.post('/ai/consultation/question', {
+      message: text, history,
+      project: [project.name, project.description].filter(Boolean).join(' - ').replaceAll('<|', '< |'),
+    }, {
       baseURL: process.env.AI_SERVICE_URL || 'http://127.0.0.1:8000',
       headers: { 'X-Internal-Service-Token': (process.env.AI_SERVICE_SECRET || '').trim() },
       timeout: 120000,

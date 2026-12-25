@@ -414,7 +414,7 @@ export default function ClientLayout({ previewMode = false, authenticatedUser = 
               >
                 {projects.map((p) => (
                   <option key={p.projectId} value={p.projectId} className="bg-white text-brand-text">
-                    {p.projectId} — {p.name}
+                    {p.name}
                   </option>
                 ))}
               </select>

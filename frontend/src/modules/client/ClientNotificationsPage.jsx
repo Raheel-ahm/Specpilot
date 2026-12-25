@@ -62,30 +62,27 @@ export default function ClientNotificationsPage() {
     return n.category === filter;
   });
 
-  const markAsRead = async (id) => {
-    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
-    if (!isDevPreview) {
-      try {
-        await markClientNotificationRead(id);
-      } catch (err) {
-        notify.error('Update Failed', normalizeApiError(err).message);
-      }
-    }
-  };
+  const [marking, setMarking] = useState(null);
 
-  const markAllRead = async () => {
-    if (unreadCount === 0) return;
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-    if (!isDevPreview) {
-      try {
-        await markAllClientNotificationsRead();
-      } catch (err) {
-        notify.error('Update Failed', normalizeApiError(err).message);
-        return;
+  async function markAsRead(id = null) {
+    if (marking || !unreadCount) return;
+    const all = id === null;
+    setMarking(all ? 'all' : id);
+    try {
+      if (!isDevPreview) {
+        if (all) await markAllClientNotificationsRead();
+        else await markClientNotificationRead(id);
       }
+      setNotifications(prev => prev.map(n =>
+        (all || n.id === id) && !n.read ? { ...n, read: true } : n
+      ));
+      if (all) notify.success('Notifications Updated', 'All notifications have been marked as read.');
+    } catch (err) {
+      notify.error('Update Failed', normalizeApiError(err).message);
+    } finally {
+      setMarking(null);
     }
-    notify.success('Notifications Updated', 'All notifications have been marked as read.');
-  };
+  }
 
   return (
     <div className="space-y-5">
@@ -98,12 +95,12 @@ export default function ClientNotificationsPage() {
         </div>
         <button
           type="button"
-          disabled={unreadCount === 0}
-          onClick={markAllRead}
+          disabled={unreadCount === 0 || !!marking}
+          onClick={() => markAsRead()}
           className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-xs font-semibold text-brand-primary transition-colors hover:bg-berry-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Icon name="check" className="h-3.5 w-3.5" />
-          <span>Mark all as read</span>
+          <span>{marking === 'all' ? 'Saving...' : 'Mark all as read'}</span>
         </button>
       </div>
 
@@ -183,10 +180,10 @@ export default function ClientNotificationsPage() {
                   {!item.read && (
                     <button
                       type="button"
-                      onClick={e => { e.stopPropagation(); markAsRead(item.id); }}
+                      disabled={!!marking} onClick={e => { e.stopPropagation(); markAsRead(item.id); }}
                       className="rounded-md px-2.5 py-1 text-xs font-semibold text-brand-primary hover:bg-berry-50"
                     >
-                      Mark read
+                      {marking === item.id ? 'Saving...' : 'Mark read'}
                     </button>
                   )}
                 </li>

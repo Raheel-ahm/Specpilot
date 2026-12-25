@@ -12,3 +12,27 @@ venv/
 *.pdf
 *.docx
 *.pptx
+
+# Generated Playwright reports and recordings
+/frontend/playwright-report/
+/frontend/test-results/
+/frontend/playwright/.auth/
+/frontend/mock-report/
+/frontend/mock-results/
+/frontend/tests/recordings/
+
+# Local AI runtimes, environments and model weights
+/.qwen-local/
+/model1-local/
+/.venv-model1/
+*.gguf
+*.safetensors
+*.pth
+*.pt
+*.onnx
+
+# Local development
+.vscode/
+/.sds/
+*.log
+*.pyc

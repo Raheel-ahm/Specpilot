@@ -13,7 +13,11 @@ from .services.nlp_pipeline import analyze_extracted_document, analyze_single_se
 async def lifespan(_app: FastAPI):
     # Load spaCy English model ONCE at service startup (never reloaded per request)
     load_spacy_model()
-    yield
+    try:
+        yield
+    finally:
+        from .ml import quantized
+        quantized.close()
 
 
 app = FastAPI(

@@ -6,7 +6,13 @@ From D:\SpecPilot, start the internal model service in PowerShell with one worke
 .\.venv-model1\Scripts\python.exe -m uvicorn app.main:app --app-dir ai-service --host 127.0.0.1 --port 8000
 ```
 
-Use ai-service/requirements.txt for a fresh environment. The first message loads the local Qwen2.5-1.5B-Instruct directory under model1-local. Set QWEN_MODEL_DIR in the shell to override its path. Keep FastAPI private. Configure the same AI_SERVICE_SECRET of at least 24 characters in backend/.env and ai-service/.env. Express supplies it to FastAPI on the server.
+Use ai-service/requirements.txt for a fresh environment. The default consultation model is Qwen2.5-1.5B-Instruct Q4_K_M. The first inference starts one private llama.cpp worker on a random loopback port. It stays warm until FastAPI shuts down.
+
+The following files are local to this checkout and excluded from Git. For a fresh Windows setup, place the official Qwen Q4_K_M GGUF at `.qwen-local/model.gguf` relative to the repository root and extract the llama.cpp CPU x64 release into `.qwen-local/runtime/` with llama-server.exe and its DLLs together. The tested build is b13267. No separate server command is needed.
+
+If the worker is missing, fails, or returns no usable question after two attempts, the service retries the request with the original Transformers model under `model1-local/qwen2.5-1.5b-instruct`. Set `QWEN_MODEL_DIR` to override that directory. Set `QWEN_BACKEND=original` in ai-service/.env and restart FastAPI to force the original model. Remove that override to restore Q4. The 120-second Express timeout still applies across both attempts.
+
+Keep FastAPI private. Configure the same AI_SERVICE_SECRET of at least 24 characters in backend/.env and ai-service/.env. Express supplies it to FastAPI on the server.
 
 In a second PowerShell window from D:\SpecPilot, start Express with the existing backend .env, working MongoDB connection and AI_SERVICE_URL=http://127.0.0.1:8000.
 

@@ -26,6 +26,7 @@ class Turn(BaseModel):
 
 
 class Consultation(BaseModel):
+    project: Text | None = None
     message: Text
     history: list[Turn] = Field(default_factory=list, max_length=12)
 
@@ -33,7 +34,7 @@ class Consultation(BaseModel):
 @router.post("/question")
 def question(request: Consultation):
     try:
-        return {"reply": generate([t.model_dump() for t in request.history], request.message)}
+        return {"reply": generate([t.model_dump() for t in request.history], request.message, request.project)}
     except Busy:
         raise HTTPException(503, "Model busy. Retry shortly.")
     except OverflowError:

@@ -36,38 +36,30 @@ const TYPE_CONFIG = {
 
 function ToastItem({ toast, onRemove }) {
   const [exiting, setExiting] = useState(false);
-  const timerRef = useRef(null);
-  const exitTimerRef = useRef(null);
-
   const config = TYPE_CONFIG[toast.type] || TYPE_CONFIG.info;
   const duration = toast.duration ?? config.defaultDuration;
 
-  const triggerDismiss = useCallback(() => {
-    if (exiting) return;
-    setExiting(true);
-    clearTimeout(timerRef.current);
-    exitTimerRef.current = setTimeout(() => {
-      onRemove(toast.id);
-    }, 220);
-  }, [exiting, onRemove, toast.id]);
+  const triggerDismiss = useCallback(() => setExiting(true), []);
 
+  // Each phase owns its timer, so entering the fade cannot cancel removal.
   useEffect(() => {
-    if (duration > 0) {
-      timerRef.current = setTimeout(triggerDismiss, duration);
+    if (exiting) {
+      const timer = setTimeout(() => onRemove(toast.id), 220);
+      return () => clearTimeout(timer);
     }
-    return () => {
-      clearTimeout(timerRef.current);
-      clearTimeout(exitTimerRef.current);
-    };
-  }, [duration, triggerDismiss]);
+    if (duration > 0) {
+      const timer = setTimeout(triggerDismiss, duration);
+      return () => clearTimeout(timer);
+    }
+  }, [duration, exiting, onRemove, toast.id, triggerDismiss]);
 
   return (
     <div
       role={config.role}
       aria-live={config.role === 'alert' ? 'assertive' : 'polite'}
       data-testid={`toast-${toast.type}`}
-      className={`pointer-events-auto relative w-full overflow-hidden rounded-[10px] border border-stone-200/90 bg-white shadow-[0_10px_28px_rgba(36,35,32,0.12)] sm:w-[344px] ${
-        exiting ? 'toast-exit' : 'toast-enter'
+      className={`relative w-full overflow-hidden rounded-[10px] border border-stone-200/90 bg-white shadow-[0_10px_28px_rgba(36,35,32,0.12)] sm:w-[344px] ${
+        exiting ? 'toast-exit pointer-events-none' : 'toast-enter pointer-events-auto'
       }`}
     >
       <div className="flex items-start gap-3 px-4 py-3.5">

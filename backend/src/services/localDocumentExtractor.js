@@ -330,7 +330,11 @@ async function extractPdf(buffer) {
   const cfg = getExtractionConfig();
   const pageTexts = [];
 
-  const data = await pdfParse(buffer, {
+  // pdf-parse can read the entire backing store of a pooled GridFS buffer.
+  const pdfBytes = buffer.byteLength === buffer.buffer.byteLength
+    ? buffer
+    : Uint8Array.from(buffer);
+  const data = await pdfParse(pdfBytes, {
     max: cfg.maxPdfPages,
     pagerender: async (pageData) => {
       const textContent = await pageData.getTextContent();
