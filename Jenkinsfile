@@ -3,7 +3,8 @@ pipeline {
     options {
         skipDefaultCheckout(true)
         disableConcurrentBuilds()
-        timeout(time: 45, unit: 'MINUTES')
+        timeout(time: 75, unit: 'MINUTES')
+        skipStagesAfterUnstable()
     }
     stages {
         stage('Checkout') {
@@ -89,7 +90,8 @@ pipeline {
                         python -m venv .venv
                         . .venv/bin/activate
                         python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-                        python -m pip install -r requirements.txt
+                        sed '/^opencv-python-headless/d' requirements.txt > .venv/lab-requirements.txt
+                        python -m pip install -r .venv/lab-requirements.txt
                         python -m pip check
                         python -m compileall -q app
                     '''
@@ -141,6 +143,34 @@ pipeline {
             post {
                 always {
                     junit 'reports/ai.xml'
+                }
+            }
+        }
+        stage('Build Docker images') {
+            steps {
+                sh '''
+                    set -eu
+                    docker build -t "rahilahmad/specpilot:frontend-$BUILD_NUMBER" frontend
+                    docker build --target lab -t "rahilahmad/specpilot:backend-$BUILD_NUMBER" backend
+                    docker build -t "rahilahmad/specpilot:ai-service-$BUILD_NUMBER" ai-service
+                '''
+            }
+        }
+        stage('Push private images') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials',
+                    usernameVariable: 'HUB_USER', passwordVariable: 'HUB_TOKEN')]) {
+                    sh '''
+                        set +x
+                        set -eu
+                        export DOCKER_CONFIG="$(mktemp -d)"
+                        trap 'rm -f "$DOCKER_CONFIG/config.json"; rmdir "$DOCKER_CONFIG"' EXIT
+                        echo "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin
+                        unset HUB_TOKEN
+                        for service in frontend backend ai-service; do
+                            docker push "rahilahmad/specpilot:$service-$BUILD_NUMBER"
+                        done
+                    '''
                 }
             }
         }

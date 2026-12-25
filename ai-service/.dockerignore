@@ -1,0 +1,12 @@
+**
+!requirements.txt
+!app/
+!app/**
+**/.env*
+**/*.pem
+**/*.key
+**/__pycache__
+**/*.gguf
+**/*.safetensors
+**/*.bin
+**/*.pt
