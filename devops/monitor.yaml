@@ -1,0 +1,341 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: pushgateway
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: pushgateway
+spec:
+  selector:
+    app: pushgateway
+    lab: specpilot
+  ports:
+  - port: 9091
+    targetPort: 9091
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pushgateway
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: pushgateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels: &id001
+      app: pushgateway
+      lab: specpilot
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      containers:
+      - name: pushgateway
+        image: prom/pushgateway:v1.10.0
+        ports:
+        - containerPort: 9091
+        resources:
+          requests:
+            cpu: 50m
+            memory: 48Mi
+          limits:
+            cpu: 600m
+            memory: 96Mi
+        readinessProbe:
+          httpGet: &id002
+            path: /-/ready
+            port: 9091
+          periodSeconds: 4
+          timeoutSeconds: 3
+        livenessProbe:
+          httpGet: *id002
+          initialDelaySeconds: 100
+          periodSeconds: 15
+          failureThreshold: 5
+          timeoutSeconds: 4
+      automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: scrape
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: scrape
+data:
+  prometheus.yml: "global:\n  scrape_interval: 5s\nscrape_configs:\n- honor_labels:\
+    \ true\n  job_name: specpilot\n  static_configs:\n  - targets:\n    - pushgateway:9091\n"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: prometheus
+spec:
+  selector:
+    app: prometheus
+    lab: specpilot
+  ports:
+  - port: 9090
+    targetPort: 9090
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: prometheus
+spec:
+  replicas: 1
+  selector:
+    matchLabels: &id001
+      app: prometheus
+      lab: specpilot
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      containers:
+      - name: prometheus
+        image: prom/prometheus:v2.55.1
+        ports:
+        - containerPort: 9090
+        resources:
+          requests:
+            cpu: 50m
+            memory: 48Mi
+          limits:
+            cpu: 600m
+            memory: 300Mi
+        readinessProbe:
+          httpGet: &id002
+            path: /-/ready
+            port: 9090
+          periodSeconds: 4
+          timeoutSeconds: 3
+        livenessProbe:
+          httpGet: *id002
+          initialDelaySeconds: 100
+          periodSeconds: 15
+          failureThreshold: 5
+          timeoutSeconds: 4
+        args:
+        - --config.file=/etc/prometheus/prometheus.yml
+        - --storage.tsdb.retention.time=2h
+        - --storage.tsdb.path=/prometheus
+        volumeMounts:
+        - name: scrape
+          mountPath: /etc/prometheus
+      automountServiceAccountToken: false
+      volumes:
+      - name: scrape
+        configMap:
+          name: scrape
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sources
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: sources
+data:
+  source.yaml: "apiVersion: 1\ndatasources:\n- access: proxy\n  isDefault: true\n\
+    \  name: Prometheus\n  type: prometheus\n  uid: prom\n  url: http://prometheus:9090\n"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: providers
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: providers
+data:
+  provider.yaml: "apiVersion: 1\nproviders:\n- name: lab\n  options:\n    path: /dashboards\n\
+    \  type: file\n"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: charts
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: charts
+data:
+  dashboard.json: "{\n  \"title\": \"SpecPilot workload and availability\",\n  \"\
+    uid\": \"specpilot\",\n  \"schemaVersion\": 39,\n  \"refresh\": \"5s\",\n  \"\
+    time\": {\n    \"from\": \"now-15m\",\n    \"to\": \"now\"\n  },\n  \"panels\"\
+    : [\n    {\n      \"id\": 1,\n      \"title\": \"Pod CPU\",\n      \"type\": \"\
+    timeseries\",\n      \"datasource\": {\n        \"type\": \"prometheus\",\n  \
+    \      \"uid\": \"prom\"\n      },\n      \"targets\": [\n        {\n        \
+    \  \"refId\": \"A\",\n          \"expr\": \"specpilot_cpu\",\n          \"legendFormat\"\
+    : \"{{target}}\"\n        }\n      ],\n      \"gridPos\": {\n        \"x\": 0,\n\
+    \        \"y\": 0,\n        \"w\": 12,\n        \"h\": 7\n      },\n      \"fieldConfig\"\
+    : {\n        \"defaults\": {\n          \"unit\": \"cores\"\n        },\n    \
+    \    \"overrides\": []\n      }\n    },\n    {\n      \"id\": 2,\n      \"title\"\
+    : \"Pod memory\",\n      \"type\": \"timeseries\",\n      \"datasource\": {\n\
+    \        \"type\": \"prometheus\",\n        \"uid\": \"prom\"\n      },\n    \
+    \  \"targets\": [\n        {\n          \"refId\": \"A\",\n          \"expr\"\
+    : \"specpilot_memory\",\n          \"legendFormat\": \"{{target}}\"\n        }\n\
+    \      ],\n      \"gridPos\": {\n        \"x\": 12,\n        \"y\": 0,\n     \
+    \   \"w\": 12,\n        \"h\": 7\n      },\n      \"fieldConfig\": {\n       \
+    \ \"defaults\": {\n          \"unit\": \"bytes\"\n        },\n        \"overrides\"\
+    : []\n      }\n    },\n    {\n      \"id\": 3,\n      \"title\": \"Ready replicas\"\
+    ,\n      \"type\": \"timeseries\",\n      \"datasource\": {\n        \"type\"\
+    : \"prometheus\",\n        \"uid\": \"prom\"\n      },\n      \"targets\": [\n\
+    \        {\n          \"refId\": \"A\",\n          \"expr\": \"specpilot_ready\"\
+    ,\n          \"legendFormat\": \"{{target}}\"\n        }\n      ],\n      \"gridPos\"\
+    : {\n        \"x\": 0,\n        \"y\": 7,\n        \"w\": 12,\n        \"h\":\
+    \ 7\n      },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"\
+    unit\": \"short\"\n        },\n        \"overrides\": []\n      }\n    },\n  \
+    \  {\n      \"id\": 4,\n      \"title\": \"Container restarts\",\n      \"type\"\
+    : \"timeseries\",\n      \"datasource\": {\n        \"type\": \"prometheus\",\n\
+    \        \"uid\": \"prom\"\n      },\n      \"targets\": [\n        {\n      \
+    \    \"refId\": \"A\",\n          \"expr\": \"specpilot_restarts\",\n        \
+    \  \"legendFormat\": \"{{target}}\"\n        }\n      ],\n      \"gridPos\": {\n\
+    \        \"x\": 12,\n        \"y\": 7,\n        \"w\": 12,\n        \"h\": 7\n\
+    \      },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"unit\"\
+    : \"short\"\n        },\n        \"overrides\": []\n      }\n    },\n    {\n \
+    \     \"id\": 5,\n      \"title\": \"Request rate\",\n      \"type\": \"timeseries\"\
+    ,\n      \"datasource\": {\n        \"type\": \"prometheus\",\n        \"uid\"\
+    : \"prom\"\n      },\n      \"targets\": [\n        {\n          \"refId\": \"\
+    A\",\n          \"expr\": \"specpilot_rps\",\n          \"legendFormat\": \"{{target}}\"\
+    \n        }\n      ],\n      \"gridPos\": {\n        \"x\": 0,\n        \"y\"\
+    : 14,\n        \"w\": 12,\n        \"h\": 7\n      },\n      \"fieldConfig\":\
+    \ {\n        \"defaults\": {\n          \"unit\": \"reqps\"\n        },\n    \
+    \    \"overrides\": []\n      }\n    },\n    {\n      \"id\": 6,\n      \"title\"\
+    : \"Mean response time\",\n      \"type\": \"timeseries\",\n      \"datasource\"\
+    : {\n        \"type\": \"prometheus\",\n        \"uid\": \"prom\"\n      },\n\
+    \      \"targets\": [\n        {\n          \"refId\": \"A\",\n          \"expr\"\
+    : \"specpilot_latency\",\n          \"legendFormat\": \"{{target}}\"\n       \
+    \ }\n      ],\n      \"gridPos\": {\n        \"x\": 12,\n        \"y\": 14,\n\
+    \        \"w\": 12,\n        \"h\": 7\n      },\n      \"fieldConfig\": {\n  \
+    \      \"defaults\": {\n          \"unit\": \"ms\"\n        },\n        \"overrides\"\
+    : []\n      }\n    },\n    {\n      \"id\": 7,\n      \"title\": \"Pod availability\"\
+    ,\n      \"type\": \"timeseries\",\n      \"datasource\": {\n        \"type\"\
+    : \"prometheus\",\n        \"uid\": \"prom\"\n      },\n      \"targets\": [\n\
+    \        {\n          \"refId\": \"A\",\n          \"expr\": \"specpilot_available\"\
+    ,\n          \"legendFormat\": \"{{target}}\"\n        }\n      ],\n      \"gridPos\"\
+    : {\n        \"x\": 0,\n        \"y\": 21,\n        \"w\": 12,\n        \"h\"\
+    : 7\n      },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"\
+    unit\": \"percentunit\"\n        },\n        \"overrides\": []\n      }\n    },\n\
+    \    {\n      \"id\": 8,\n      \"title\": \"HTTP failures per second\",\n   \
+    \   \"type\": \"timeseries\",\n      \"datasource\": {\n        \"type\": \"prometheus\"\
+    ,\n        \"uid\": \"prom\"\n      },\n      \"targets\": [\n        {\n    \
+    \      \"refId\": \"A\",\n          \"expr\": \"specpilot_errors\",\n        \
+    \  \"legendFormat\": \"{{target}}\"\n        }\n      ],\n      \"gridPos\": {\n\
+    \        \"x\": 12,\n        \"y\": 21,\n        \"w\": 12,\n        \"h\": 7\n\
+    \      },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"unit\"\
+    : \"reqps\"\n        },\n        \"overrides\": []\n      }\n    }\n  ]\n}"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: grafana
+spec:
+  selector:
+    app: grafana
+    lab: specpilot
+  ports:
+  - port: 3000
+    targetPort: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: grafana
+spec:
+  replicas: 1
+  selector:
+    matchLabels: &id001
+      app: grafana
+      lab: specpilot
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      containers:
+      - name: grafana
+        image: grafana/grafana:11.6.0
+        ports:
+        - containerPort: 3000
+        resources:
+          requests:
+            cpu: 50m
+            memory: 48Mi
+          limits:
+            cpu: 600m
+            memory: 320Mi
+        readinessProbe:
+          httpGet: &id002
+            path: /api/health
+            port: 3000
+          periodSeconds: 4
+          timeoutSeconds: 3
+        livenessProbe:
+          httpGet: *id002
+          initialDelaySeconds: 100
+          periodSeconds: 15
+          failureThreshold: 5
+          timeoutSeconds: 4
+        env:
+        - name: GF_SECURITY_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: lab-runtime
+              key: GF_SECURITY_ADMIN_PASSWORD
+        - name: GF_ANALYTICS_REPORTING_ENABLED
+          value: 'false'
+        volumeMounts:
+        - name: sources
+          mountPath: /etc/grafana/provisioning/datasources
+        - name: providers
+          mountPath: /etc/grafana/provisioning/dashboards
+        - name: charts
+          mountPath: /dashboards
+      automountServiceAccountToken: false
+      volumes:
+      - name: sources
+        configMap:
+          name: sources
+      - name: providers
+        configMap:
+          name: providers
+      - name: charts
+        configMap:
+          name: charts

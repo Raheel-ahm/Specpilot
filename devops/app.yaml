@@ -1,0 +1,351 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mongo-data
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: mongo-data
+spec:
+  storageClassName: standard
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: mongo
+spec:
+  selector:
+    app: mongo
+    lab: specpilot
+  ports:
+  - port: 27017
+    targetPort: 27017
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongo
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: mongo
+spec:
+  replicas: 1
+  selector:
+    matchLabels: &id001
+      app: mongo
+      lab: specpilot
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      containers:
+      - name: mongo
+        image: mongo:7
+        ports:
+        - containerPort: 27017
+        resources:
+          requests:
+            cpu: 50m
+            memory: 48Mi
+          limits:
+            cpu: 600m
+            memory: 400Mi
+        readinessProbe:
+          tcpSocket: &id002
+            port: 27017
+          periodSeconds: 4
+          timeoutSeconds: 3
+        livenessProbe:
+          tcpSocket: *id002
+          initialDelaySeconds: 100
+          periodSeconds: 15
+          failureThreshold: 5
+          timeoutSeconds: 4
+        args:
+        - --wiredTigerCacheSizeGB
+        - '0.25'
+        env:
+        - name: MONGO_INITDB_ROOT_USERNAME
+          value: lab
+        - name: MONGO_INITDB_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: lab-runtime
+              key: MONGO_INITDB_ROOT_PASSWORD
+        volumeMounts:
+        - name: mongo-data
+          mountPath: /data/db
+      automountServiceAccountToken: false
+      volumes:
+      - name: mongo-data
+        persistentVolumeClaim:
+          claimName: mongo-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-service
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: ai-service
+spec:
+  selector:
+    app: ai-service
+    lab: specpilot
+  ports:
+  - port: 8000
+    targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-service
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: ai-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels: &id001
+      app: ai-service
+      lab: specpilot
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      containers:
+      - name: ai-service
+        image: rahilahmad/specpilot:ai-service-BUILD_TAG_HERE
+        ports:
+        - containerPort: 8000
+        resources:
+          requests:
+            cpu: 50m
+            memory: 48Mi
+          limits:
+            cpu: 600m
+            memory: 1152Mi
+        readinessProbe:
+          httpGet: &id002
+            path: /health
+            port: 8000
+          periodSeconds: 4
+          timeoutSeconds: 3
+        livenessProbe:
+          httpGet: *id002
+          initialDelaySeconds: 100
+          periodSeconds: 15
+          failureThreshold: 5
+          timeoutSeconds: 4
+        env:
+        - name: AI_SERVICE_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: lab-runtime
+              key: AI_SERVICE_SECRET
+        - name: OMP_NUM_THREADS
+          value: '1'
+      automountServiceAccountToken: false
+      imagePullSecrets:
+      - name: dockerhub-secret
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: backend
+spec:
+  selector:
+    app: backend
+    lab: specpilot
+  ports:
+  - port: 5000
+    targetPort: 5000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels: &id001
+      app: backend
+      lab: specpilot
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      containers:
+      - name: backend
+        image: rahilahmad/specpilot:backend-BUILD_TAG_HERE
+        ports:
+        - containerPort: 5000
+        resources:
+          requests:
+            cpu: 40m
+            memory: 48Mi
+          limits:
+            cpu: 600m
+            memory: 320Mi
+        readinessProbe:
+          httpGet: &id002
+            path: /api/health
+            port: 5000
+          periodSeconds: 4
+          timeoutSeconds: 3
+        livenessProbe:
+          httpGet: *id002
+          initialDelaySeconds: 100
+          periodSeconds: 15
+          failureThreshold: 5
+          timeoutSeconds: 4
+        env:
+        - name: MONGO_URI
+          valueFrom:
+            secretKeyRef:
+              name: lab-runtime
+              key: MONGO_URI
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: lab-runtime
+              key: JWT_SECRET
+        - name: OTP_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: lab-runtime
+              key: OTP_SECRET
+        - name: AI_SERVICE_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: lab-runtime
+              key: AI_SERVICE_SECRET
+        - name: CLIENT_URL
+          value: http://localhost:8090
+        - name: AI_SERVICE_URL
+          value: http://ai-service:8000
+      automountServiceAccountToken: false
+      imagePullSecrets:
+      - name: dockerhub-secret
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: frontend
+spec:
+  selector:
+    app: frontend
+    lab: specpilot
+  ports:
+  - port: 80
+    targetPort: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels: &id001
+      app: frontend
+      lab: specpilot
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      containers:
+      - name: frontend
+        image: rahilahmad/specpilot:frontend-BUILD_TAG_HERE
+        ports:
+        - containerPort: 80
+        resources:
+          requests:
+            cpu: 50m
+            memory: 48Mi
+          limits:
+            cpu: 600m
+            memory: 64Mi
+        readinessProbe:
+          httpGet: &id002
+            path: /
+            port: 80
+          periodSeconds: 4
+          timeoutSeconds: 3
+        livenessProbe:
+          httpGet: *id002
+          initialDelaySeconds: 100
+          periodSeconds: 15
+          failureThreshold: 5
+          timeoutSeconds: 4
+      automountServiceAccountToken: false
+      imagePullSecrets:
+      - name: dockerhub-secret
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: backend
+  namespace: specpilot
+  labels:
+    lab: specpilot
+    app: backend
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: backend
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 55

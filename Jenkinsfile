@@ -1,5 +1,9 @@
 pipeline {
     agent any
+    triggers { githubPush() }
+    parameters {
+        booleanParam(name: 'CLEANUP_LAB', defaultValue: true, description: 'Remove disposable lab resources and MongoDB lab data after verification')
+    }
     options {
         skipDefaultCheckout(true)
         disableConcurrentBuilds()
@@ -173,6 +177,46 @@ pipeline {
                     '''
                 }
             }
+        }
+        stage('Selenium functional tests') {
+            steps { sh 'bash devops/smoke.sh' }
+            post { always { junit testResults: 'reports/selenium.xml', allowEmptyResults: true } }
+        }
+        stage('Minikube deployment') {
+            steps { sh 'bash devops/deploy.sh' }
+        }
+        stage('Recovery and rolling update') {
+            steps { sh 'bash devops/recovery.sh' }
+        }
+        stage('Prometheus, Grafana and Locust') {
+            steps { sh 'bash devops/observe.sh' }
+        }
+        stage('Verification window') {
+            steps {
+                archiveArtifacts artifacts: 'reports/**'
+                sleep time: 2, unit: 'MINUTES'
+            }
+        }
+        stage('Lab cleanup') {
+            when { expression { params.CLEANUP_LAB != false } }
+            steps {
+                sh '''
+                    set -eu
+                    test -f reports/deployment-started
+                    kubectl -n specpilot delete hpa,deploy,svc,configmap -l lab=specpilot --timeout=180s
+                    kubectl -n specpilot delete pvc,secret -l lab=specpilot --timeout=180s
+                    for service in frontend backend ai-service; do
+                        docker image rm "rahilahmad/specpilot:$service-$BUILD_NUMBER"
+                    done
+                    docker image rm "specpilot-ci-$BUILD_NUMBER-tools"
+                '''
+            }
+        }
+    }
+    post {
+        unsuccessful {
+            archiveArtifacts artifacts: 'reports/**', allowEmptyArchive: true
+            echo 'Lab retained for diagnosis. Check reports and clean up the labeled lab resources after inspection.'
         }
     }
 }
