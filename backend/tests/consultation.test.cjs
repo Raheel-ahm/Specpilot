@@ -16,8 +16,8 @@ test('client consultation pipeline', async t => {
   const projectId = new Types.ObjectId().toString();
   let saved;
   t.mock.method(User, 'findById', async () => client);
-  t.mock.method(Project, 'exists', async filter =>
-    filter._id === projectId && filter.$or[0].clientId === client._id);
+  t.mock.method(Project, 'findOne', async filter =>
+    filter._id === projectId && filter.$or[0].clientId === client._id ? { name: 'Shoe shop', description: 'Sell handmade shoes' } : null);
   t.mock.method(Consultation, 'find', filter => ({
     sort: async () => {
       assert.equal(filter.clientId, client._id);
@@ -36,6 +36,7 @@ test('client consultation pipeline', async t => {
   if (!live) {
     t.mock.method(axios, 'post', async (path, body) => {
       assert.equal(path, '/ai/consultation/question');
+      assert.equal(body.project, 'Shoe shop - Sell handmade shoes');
       assert.equal(body.history.length, saved ? 2 : 0);
       if (saved) assert.equal(body.history[1].content, 'Who will buy your shoes?');
       return { data: { reply: 'Who will buy your shoes?' } };
