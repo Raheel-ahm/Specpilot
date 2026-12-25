@@ -96,5 +96,53 @@ pipeline {
                 }
             }
         }
+        stage('Frontend and backend unit tests') {
+            agent {
+                docker {
+                    image 'node:22-bookworm'
+                    reuseNode true
+                }
+            }
+            steps {
+                sh '''
+                    set -eu
+                    export HOME=/tmp
+                    mkdir -p reports
+                    result=0
+                    (cd frontend && node --test --test-reporter=junit tests/unit/*.test.mjs) > reports/frontend.xml || result=1
+                    (cd backend && node --test --test-reporter=junit tests/*.test.cjs) > reports/backend.xml || result=1
+                    exit "$result"
+                '''
+            }
+            post {
+                always {
+                    junit 'reports/frontend.xml,reports/backend.xml'
+                }
+            }
+        }
+        stage('AI unit tests') {
+            agent {
+                docker {
+                    image 'python:3.11-bookworm'
+                    reuseNode true
+                }
+            }
+            steps {
+                dir('ai-service') {
+                    sh '''
+                        set -eu
+                        export HOME=/tmp
+                        . .venv/bin/activate
+                        python -m pip install pytest
+                        python -m pytest test_consultation.py --junitxml=../reports/ai.xml
+                    '''
+                }
+            }
+            post {
+                always {
+                    junit 'reports/ai.xml'
+                }
+            }
+        }
     }
 }
