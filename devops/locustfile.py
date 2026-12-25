@@ -6,5 +6,5 @@ class SpecPilot(HttpUser):
     @task
     def database_health(self):
         with self.client.get('/api/health',timeout=4,catch_response=True) as r:
-            if r.status_code != 200 or '"connected"' not in r.text:
+            if r.status_code != 200 or '"connected"' not in (r.text or ''):
                 r.failure('API or database unavailable')

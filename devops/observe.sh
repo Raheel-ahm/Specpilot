@@ -15,12 +15,13 @@ python3 devops/metrics.py >reports/samples.txt 2>&1 &
 tool(){ docker run --rm --network host --user "$(id -u):$(id -g)" -v "$PWD/reports:/reports" "$@"; }
 image=specpilot-ci-$BUILD_NUMBER-tools
 for phase in normal increased sustained; do
-  case $phase in normal) users=1; duration=25;; increased) users=10; duration=55;; sustained) users=10; duration=35;; esac
+  case $phase in normal) users=1; duration=25;; increased) users=15; duration=55;; sustained) users=15; duration=35;; esac
   echo "$phase" >reports/phase
-  tool "$image" locust --headless -H http://127.0.0.1:18090 -u "$users" -r 2 -t "${duration}s" --csv "/reports/$phase" --html "/reports/$phase.html" --only-summary
+  tool "$image" locust --headless -H http://127.0.0.1:18090 -u "$users" -r 5 -t "${duration}s" --csv "/reports/$phase" --html "/reports/$phase.html" --only-summary
   k get hpa,deploy -l lab=specpilot | tee "reports/$phase.txt"
 done
 sleep 7
+k get events --field-selector reason=SuccessfulRescale -o wide | tee reports/scaling.txt
 curl -fsSG http://127.0.0.1:19090/api/v1/query --data-urlencode 'query=specpilot_ready' >reports/prometheus.json
 python3 -c "import json; assert json.load(open('reports/prometheus.json'))['data']['result']"
 GF_PASS=$(k get secret lab-runtime -o jsonpath='{.data.GF_SECURITY_ADMIN_PASSWORD}' | base64 -d)

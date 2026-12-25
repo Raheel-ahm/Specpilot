@@ -37,9 +37,9 @@ resource('PersistentVolumeClaim','mongo-data',dict(storageClassName='standard',a
 deploy('mongo','mongo:7',27017,None,'400Mi',mounts={'mongo-data':'/data/db'},args=['--wiredTigerCacheSizeGB','0.25'],env={'MONGO_INITDB_ROOT_USERNAME':'lab','MONGO_INITDB_ROOT_PASSWORD':None})
 def img(name): return 'rahilahmad/specpilot:'+name+'-BUILD_TAG_HERE'
 deploy('ai-service',img('ai-service'),8000,'/health','1152Mi',env={'AI_SERVICE_SECRET':None,'OMP_NUM_THREADS':'1'})
-deploy('backend',img('backend'),5000,'/api/health','320Mi','40m',dict(MONGO_URI=None,JWT_SECRET=None,OTP_SECRET=None,AI_SERVICE_SECRET=None,CLIENT_URL='http://localhost:8090',AI_SERVICE_URL='http://ai-service:8000'))
+deploy('backend',img('backend'),5000,'/api/health','320Mi','100m',dict(MONGO_URI=None,JWT_SECRET=None,OTP_SECRET=None,AI_SERVICE_SECRET=None,CLIENT_URL='http://localhost:8090',AI_SERVICE_URL='http://ai-service:8000'))
 deploy('frontend',img('frontend'),80,'/','64Mi',replicas=2)
-resource('HorizontalPodAutoscaler','backend',dict(scaleTargetRef=dict(apiVersion='apps/v1',kind='Deployment',name='backend'),minReplicas=1,maxReplicas=3,metrics=[dict(type='Resource',resource=dict(name='cpu',target=dict(type='Utilization',averageUtilization=55)))]))
+resource('HorizontalPodAutoscaler','backend',dict(scaleTargetRef=dict(apiVersion='apps/v1',kind='Deployment',name='backend'),minReplicas=1,maxReplicas=3,behavior=dict(scaleDown=dict(stabilizationWindowSeconds=15)),metrics=[dict(type='Resource',resource=dict(name='cpu',target=dict(type='Utilization',averageUtilization=55)))]))
 save('app.yaml')
 def config(name,file,data):
     resource('ConfigMap',name,data={file:yaml.safe_dump(data) if not isinstance(data,str) else data})

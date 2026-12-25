@@ -23,5 +23,6 @@ while kill -0 "$pid" 2>/dev/null; do probe || errors=$((errors+1)); sleep 1; don
 wait "$pid"
 k rollout history deployment/frontend
 probe
+k exec deployment/backend -- node -e 'fetch("http://frontend/version.txt").then(r=>r.text()).then(t=>{console.log("Served version",t.trim());if(t.trim()!==process.argv[1])process.exit(1)})' "$BUILD_NUMBER"
 echo "Failed rolling update probes: $errors"
 test "$errors" = 0

@@ -11,4 +11,6 @@ RUN npm run build
 FROM nginx:stable-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/ /usr/share/nginx/html/
+ARG RELEASE=local
+RUN printf '%s\n' "$RELEASE" > /usr/share/nginx/html/version.txt
 EXPOSE 80

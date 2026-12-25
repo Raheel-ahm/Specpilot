@@ -154,7 +154,7 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-                    docker build -t "rahilahmad/specpilot:frontend-$BUILD_NUMBER" frontend
+                    docker build --build-arg RELEASE="$BUILD_NUMBER" -t "rahilahmad/specpilot:frontend-$BUILD_NUMBER" frontend
                     docker build --target lab -t "rahilahmad/specpilot:backend-$BUILD_NUMBER" backend
                     docker build -t "rahilahmad/specpilot:ai-service-$BUILD_NUMBER" ai-service
                 '''

@@ -214,7 +214,7 @@ spec:
         - containerPort: 5000
         resources:
           requests:
-            cpu: 40m
+            cpu: 100m
             memory: 48Mi
           limits:
             cpu: 600m
@@ -342,6 +342,9 @@ spec:
     name: backend
   minReplicas: 1
   maxReplicas: 3
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 15
   metrics:
   - type: Resource
     resource:
